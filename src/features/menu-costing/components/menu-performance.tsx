@@ -1,9 +1,10 @@
 import { useCallback, type ReactNode } from "react"
-import { Award, BadgeAlert, CircleAlert, Flame, ShoppingBag, TrendingDown, TriangleAlert } from "lucide-react"
+import { Award, BadgeAlert, CircleAlert, Flame, ShoppingBag, TrendingDown, TrendingUp, TriangleAlert } from "lucide-react"
 import { Link } from "react-router-dom"
 
 import { Skeleton } from "@/components/ui/skeleton"
 import { useAuth } from "@/features/auth/hooks/use-auth"
+import { describePeriod } from "@/features/menu-costing/lib/report-period"
 import { describeRecipeError, formatPercent, translateRecipeMessage } from "@/features/recipes/lib/recipe-labels"
 import { useApiResource } from "@/hooks/use-api-resource"
 import { formatRupiah } from "@/lib/currency"
@@ -41,6 +42,7 @@ export function MenuPerformance({ period }: { period: ReportPeriodQuery }) {
           <RankingCard key={`food-${periodKey}`} title="Food cost tertinggi" icon={Flame} periodKey={periodKey} kind="highest-food-cost-menus" value={(row) => formatPercent(row.food_cost_percentage)} />
         )}
         {canProfitability && <LowMarginCard key={`low-${periodKey}`} periodKey={periodKey} />}
+        {canMenuCost && <IncreasingCostCard key={`increase-${periodKey}`} periodKey={periodKey} />}
         {canMenuCost && <RecipeHealthCards />}
       </div>
     </section>
@@ -121,15 +123,24 @@ function LowMarginCard({ periodKey }: { periodKey: string }) {
   )
 }
 
-const loadRecipeHealth = async (signal: AbortSignal) => (await menuCostingService.menuCost({ search: "", menu_category_id: null, page: 1, per_page: 200 }, signal)).items
+/** Both statuses filtered by the server; meta.total is the full count, the rows are the first few. */
+const loadRecipeHealth = async (signal: AbortSignal) => {
+  const [without, incomplete] = await Promise.all(
+    (["MISSING_RECIPE", "INCOMPLETE_COST"] as const).map((status) => menuCostingService.menuCost({ search: "", menu_category_id: null, cost_status: status, page: 1, per_page: RANKING_LIMIT }, signal)),
+  )
+
+  return { without, incomplete }
+}
 
 /** Today's recipe health (menu cost report): menus without a recipe, menus with incomplete cost. */
 export function RecipeHealthCards() {
   const { status, data, error } = useApiResource(loadRecipeHealth)
-  const without = (data ?? []).filter((row) => row.cost_status === "MISSING_RECIPE")
-  const incomplete = (data ?? []).filter((row) => row.cost_status === "INCOMPLETE_COST")
+  const without = data?.without.items ?? []
+  const incomplete = data?.incomplete.items ?? []
+  const withoutTotal = data?.without.meta.total ?? 0
+  const incompleteTotal = data?.incomplete.meta.total ?? 0
 
-  const body = (rows: MenuCostRow[], empty: string) => {
+  const body = (rows: MenuCostRow[], total: number, empty: string) => {
     if (status === "loading") {
       return <Skeleton className="h-28 rounded-xl" />
     }
@@ -150,7 +161,7 @@ export function RecipeHealthCards() {
             {row.cost_status === "INCOMPLETE_COST" && <p className="truncate text-xs text-muted-foreground">{row.warnings.map(translateRecipeMessage).join(" ")}</p>}
           </li>
         ))}
-        {rows.length > RANKING_LIMIT && <li className="text-xs text-muted-foreground">+{rows.length - RANKING_LIMIT} menu lainnya</li>}
+        {total > rows.length && <li className="text-xs text-muted-foreground">+{total - rows.length} menu lainnya</li>}
       </ul>
     )
   }
@@ -163,12 +174,48 @@ export function RecipeHealthCards() {
 
   return (
     <>
-      <Card title={`Menu tanpa resep${data ? ` (${without.length})` : ""}`} icon={BadgeAlert} hint={link}>
-        {body(without, "Semua menu aktif sudah punya resep.")}
+      <Card title={`Menu tanpa resep${data ? ` (${withoutTotal})` : ""}`} icon={BadgeAlert} hint={link}>
+        {body(without, withoutTotal, "Semua menu aktif sudah punya resep.")}
       </Card>
-      <Card title={`Biaya belum lengkap${data ? ` (${incomplete.length})` : ""}`} icon={incomplete.length > 0 ? TriangleAlert : CircleAlert} hint={link}>
-        {body(incomplete, "Semua resep aktif sudah punya harga bahan.")}
+      <Card title={`Biaya belum lengkap${data ? ` (${incompleteTotal})` : ""}`} icon={incompleteTotal > 0 ? TriangleAlert : CircleAlert} hint={link}>
+        {body(incomplete, incompleteTotal, "Semua resep aktif sudah punya harga bahan.")}
       </Card>
     </>
+  )
+}
+
+/** Menus whose average HPP per portion rose against the previous period of the same length (COSTED sales only). */
+export function IncreasingCostCard({ periodKey }: { periodKey: string }) {
+  const load = useCallback((signal: AbortSignal) => menuCostingService.increasingCost(JSON.parse(periodKey) as ReportPeriodQuery, null, RANKING_LIMIT, signal), [periodKey])
+  const { status, data, error } = useApiResource(load)
+
+  return (
+    <Card
+      title="HPP naik"
+      icon={TrendingUp}
+      hint={data ? `Dibanding ${describePeriod(data.previous_period)}. Hanya menu yang terjual di kedua periode dengan HPP lengkap.` : undefined}
+    >
+      {status === "loading" ? (
+        <Skeleton className="h-28 rounded-xl" />
+      ) : !data ? (
+        <p className="text-sm text-red-700">{describeRecipeError(error, "Data tidak dapat dimuat.")}</p>
+      ) : data.rows.length === 0 ? (
+        <p className="text-sm text-emerald-700">Tidak ada menu dengan HPP per porsi yang naik.</p>
+      ) : (
+        <ol className="space-y-2">
+          {data.rows.map((row) => (
+            <li key={row.menu_id} className="flex items-center gap-3 text-sm">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate">{row.menu_name}</span>
+                <span className="block text-xs text-muted-foreground tabular-nums">
+                  {formatRupiah(row.previous_hpp_per_unit)} → {formatRupiah(row.current_hpp_per_unit)}
+                </span>
+              </span>
+              <span className="shrink-0 font-semibold text-red-700 tabular-nums">+{formatPercent(row.increase_percentage)}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </Card>
   )
 }

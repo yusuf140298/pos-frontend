@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom"
 import { PageHeader } from "@/components/shared/page-header"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { StockReportPanel } from "@/features/inventory-reports/components/stock-report-panel"
+import { ValuationPanel } from "@/features/inventory-reports/components/valuation-panel"
 import { SummaryPanel } from "@/features/inventory-reports/components/summary-panel"
 import { AdjustmentReportPanel, MovementReportPanel, StockInReportPanel, StockOutReportPanel } from "@/features/inventory-reports/components/transaction-report-panels"
 import { isReportTab, reportTabs, type ReportTab } from "@/features/inventory-reports/config/report-tabs"
@@ -58,7 +59,7 @@ export default function InventoryReportsPage() {
 
       <Tabs value={tab} onValueChange={changeTab} className="gap-5">
         <div className="-mx-4 overflow-x-auto px-4 scrollbar-none sm:mx-0 sm:px-0">
-          <TabsList aria-label="Jenis laporan" className="inline-grid h-auto! w-max grid-cols-6 gap-1 rounded-xl border border-border bg-card p-1 shadow-soft">
+          <TabsList aria-label="Jenis laporan" className="inline-grid h-auto! w-max grid-cols-7 gap-1 rounded-xl border border-border bg-card p-1 shadow-soft">
             {reportTabs.map((definition) => {
               const Icon = definition.icon
 
@@ -100,6 +101,9 @@ export default function InventoryReportsPage() {
         </TabsContent>
         <TabsContent value="stock" className="animate-in fade-in-0 duration-200">
           <StockReportPanel />
+        </TabsContent>
+        <TabsContent value="valuation" className="animate-in fade-in-0 duration-200">
+          <ValuationPanel />
         </TabsContent>
         <TabsContent value="stock-in" className="animate-in fade-in-0 duration-200">
           <StockInReportPanel />

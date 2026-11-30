@@ -304,6 +304,30 @@ export interface CashFlowReport {
   validation: { balanced: boolean; difference: number }
 }
 
+/** GET /v1/financial/reports/general-ledger: one account's POSTED lines with a running balance. */
+export interface GeneralLedgerReport {
+  account: { id: number; code: string; name: string; account_type: AccountType; normal_balance: "DEBIT" | "CREDIT" }
+  period: { from: string; to: string }
+  opening_balance: number
+  total_debit: number
+  total_credit: number
+  closing_balance: number
+  line_count: number
+  lines: Array<{
+    line_id: number
+    journal_entry_id: number
+    journal_number: string
+    journal_date: string
+    description: string | null
+    reference: string | null
+    source_type: string | null
+    debit: number
+    credit: number
+    /** Running balance over the whole period, on the account's normal side. */
+    balance: number
+  }>
+}
+
 export interface TrialBalanceReport {
   period: { from: string; to: string }
   accounts: Array<{

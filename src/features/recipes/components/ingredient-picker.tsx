@@ -5,11 +5,12 @@ import { Input } from "@/components/ui/input"
 import { usePaginatedResource } from "@/hooks/use-paginated-resource"
 import { cn } from "@/lib/utils"
 import { productService } from "@/services/product.service"
-import type { Product, ProductListParams } from "@/types/product"
+import type { ItemType, Product, ProductListParams } from "@/types/product"
 
 const SEARCH_DEBOUNCE_MS = 300
 
 const baseParams: Omit<ProductListParams, "search"> = {
+  inventory_type: "RAW_MATERIAL",
   category_id: null,
   unit_id: null,
   is_active: true,
@@ -27,13 +28,15 @@ interface IngredientPickerProps {
   excludedIds: ReadonlySet<number>
   placeholder?: string
   disabled?: boolean
+  /** Recipes and stock reports use raw materials (default); the asset register uses inventory assets. */
+  inventoryType?: ItemType
 }
 
 /**
  * Searches active products (GET /v1/master/products, products.view) to add as ingredients.
  * An accessible combobox: type, use the arrow keys, press Enter.
  */
-export function IngredientPicker({ onSelect, excludedIds, placeholder = "Tambah bahan: cari nama atau kode barang…", disabled = false }: IngredientPickerProps) {
+export function IngredientPicker({ onSelect, excludedIds, placeholder = "Tambah bahan: cari nama atau kode barang…", disabled = false, inventoryType = "RAW_MATERIAL" }: IngredientPickerProps) {
   const listboxId = useId()
   const optionPrefix = useId()
   const timeoutRef = useRef<number | undefined>(undefined)
@@ -44,7 +47,7 @@ export function IngredientPicker({ onSelect, excludedIds, placeholder = "Tambah 
 
   useEffect(() => () => window.clearTimeout(timeoutRef.current), [])
 
-  const { status, data, error, isFetching } = usePaginatedResource(productService.list, { ...baseParams, search })
+  const { status, data, error, isFetching } = usePaginatedResource(productService.list, { ...baseParams, inventory_type: inventoryType, search })
   const results = data?.items ?? []
   const safeIndex = Math.min(activeIndex, Math.max(results.length - 1, 0))
 
@@ -128,7 +131,7 @@ export function IngredientPicker({ onSelect, excludedIds, placeholder = "Tambah 
           ) : status === "success" && results.length === 0 ? (
             <p className="flex flex-col items-center gap-2 px-4 py-6 text-center text-sm text-muted-foreground">
               <Package className="size-5 text-stone-300" aria-hidden="true" />
-              Tidak ada barang aktif yang cocok.
+              {inventoryType === "INVENTORY_ASSET" ? "Tidak ada barang inventaris aktif yang cocok." : "Tidak ada bahan baku aktif yang cocok."}
             </p>
           ) : (
             <ul id={listboxId} role="listbox" aria-label="Hasil pencarian barang" className="max-h-80 overflow-y-auto p-1.5">

@@ -1,6 +1,6 @@
 import { api } from "@/services/api"
 import type { ApiPaginatedResponse, ApiSuccessResponse, PaginatedResult } from "@/types/api"
-import type { Category, ProductReferenceListParams, Unit } from "@/types/product"
+import type { Category, InventoryType, ProductReferenceListParams, Unit } from "@/types/product"
 
 export interface ProductReferenceService<TRecord, TPayload> {
   list: (params: ProductReferenceListParams, signal?: AbortSignal) => Promise<PaginatedResult<TRecord>>
@@ -31,6 +31,8 @@ export function createProductReferenceService<TRecord, TPayload>(endpoint: strin
           sort_direction: params.sort_direction,
           ...(search !== "" && { search }),
           ...(params.is_active !== null && { is_active: params.is_active ? 1 : 0 }),
+          ...(params.inventory_type && { inventory_type: params.inventory_type }),
+          ...(params.item_type && { item_type: params.item_type }),
         },
       })
 
@@ -58,6 +60,7 @@ export function createProductReferenceService<TRecord, TPayload>(endpoint: strin
 export interface CategoryPayload {
   name: string
   code: string
+  inventory_type: InventoryType
   description: string | null
   is_active: boolean
 }

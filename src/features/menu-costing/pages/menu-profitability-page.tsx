@@ -134,7 +134,7 @@ export default function MenuProfitabilityPage() {
           onResetFilters={resetFilters}
         >
           <div className="overflow-x-auto scrollbar-thin">
-            <table className="w-full min-w-300 caption-bottom text-sm">
+            <table className="w-full min-w-330 caption-bottom text-sm">
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead className={cn(headClassName, "pl-5")}>{sortHeader("menu_name", "Menu", "left")}</TableHead>
@@ -142,6 +142,7 @@ export default function MenuProfitabilityPage() {
                   <TableHead className={cn(headClassName, "w-32 text-right")}>Harga jual</TableHead>
                   <TableHead className={cn(headClassName, "w-36 text-right")}>{sortHeader("net_revenue", "Penjualan bersih")}</TableHead>
                   <TableHead className={cn(headClassName, "w-32 text-right")}>{sortHeader("total_cogs", "Total HPP")}</TableHead>
+                  <TableHead className={cn(headClassName, "w-32 text-right")}>HPP / porsi</TableHead>
                   <TableHead className={cn(headClassName, "w-36 text-right")}>{sortHeader("gross_profit", "Laba kotor")}</TableHead>
                   <TableHead className={cn(headClassName, "w-28 text-right")}>{sortHeader("food_cost_percentage", "Food cost")}</TableHead>
                   <TableHead className={cn(headClassName, "w-28 pr-5 text-right")}>{sortHeader("gross_margin_percentage", "Margin")}</TableHead>
@@ -166,6 +167,9 @@ export default function MenuProfitabilityPage() {
                       {row.discount_amount > 0 && <p className="text-xs text-muted-foreground">diskon {formatRupiah(row.discount_amount)}</p>}
                     </TableCell>
                     <TableCell className="py-3 text-right tabular-nums">{formatRupiah(row.total_cogs)}</TableCell>
+                    <TableCell className="py-3 text-right">
+                      <MoneyOrMissing value={row.hpp_per_unit} />
+                    </TableCell>
                     <TableCell className={cn("py-3 text-right font-semibold", row.gross_profit !== null && row.gross_profit < 0 && "text-red-700")}>
                       <MoneyOrMissing value={row.gross_profit} />
                     </TableCell>

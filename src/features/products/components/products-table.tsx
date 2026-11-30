@@ -5,6 +5,7 @@ import { Link } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { InventoryTypeBadge } from "@/features/products/components/inventory-type-badge"
 import { ActiveStatusBadge } from "@/features/simple-master-data/components/active-status-badge"
 import { useHorizontalScrollEdges } from "@/hooks/use-horizontal-scroll-edges"
 import { formatRupiah } from "@/lib/currency"
@@ -27,6 +28,7 @@ interface ProductsTableProps {
 }
 
 const headClassName = "h-11 bg-stone-50 text-xs font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase"
+const quantityFormatter = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 })
 const stickyCellClassName = "sticky z-10 bg-card transition-colors group-hover/row:bg-stone-50"
 const leftShadow = "shadow-[6px_0_8px_-6px_rgb(23_23_23/0.15)]"
 const rightShadow = "shadow-[-6px_0_8px_-6px_rgb(23_23_23/0.15)]"
@@ -49,13 +51,15 @@ export function ProductsTable({ items, canUpdate, canDelete, canViewStockCard = 
           tabIndex={0}
           className="overflow-x-auto overscroll-x-contain outline-none [scrollbar-width:thin] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         >
-          <table className="w-full min-w-[960px] caption-bottom text-sm">
+          <table className="w-full min-w-[1240px] caption-bottom text-sm">
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead className={cn(headClassName, "sticky left-0 z-20 w-[300px] pl-5", !isAtStart && leftShadow)}>Barang</TableHead>
+                <TableHead className={cn(headClassName, "w-[150px]")}>Jenis</TableHead>
                 <TableHead className={cn(headClassName, "w-[170px]")}>Kategori</TableHead>
-                <TableHead className={cn(headClassName, "w-[120px]")}>Satuan</TableHead>
-                <TableHead className={cn(headClassName, "w-[160px] text-right")}>Harga beli</TableHead>
+                <TableHead className={cn(headClassName, "w-[140px] text-right")}>Stok</TableHead>
+                <TableHead className={cn(headClassName, "w-[150px] text-right")}>Harga modal</TableHead>
+                <TableHead className={cn(headClassName, "w-[150px] text-right")}>Harga</TableHead>
                 <TableHead className={cn(headClassName, "w-[110px]")}>Status</TableHead>
                 <TableHead className={cn(headClassName, "w-[120px]")}>Diperbarui</TableHead>
                 {hasActions && (
@@ -84,6 +88,9 @@ export function ProductsTable({ items, canUpdate, canDelete, canViewStockCard = 
                       </div>
                     </TableCell>
                     <TableCell className="py-3">
+                      <InventoryTypeBadge type={product.inventory_type} />
+                    </TableCell>
+                    <TableCell className="py-3">
                       {product.category ? (
                         <span className="flex min-w-0 flex-col">
                           <span className="max-w-[150px] truncate text-foreground" title={product.category.name}>
@@ -98,14 +105,33 @@ export function ProductsTable({ items, canUpdate, canDelete, canViewStockCard = 
                         <span className="text-muted-foreground">—</span>
                       )}
                     </TableCell>
-                    <TableCell className="py-3">
-                      {product.unit ? (
-                        <span className="inline-flex items-center gap-1.5">
-                          <span className="rounded-md bg-stone-100 px-1.5 py-0.5 font-mono text-xs text-stone-700 ring-1 ring-stone-200 ring-inset">
-                            {product.unit.abbreviation}
-                          </span>
-                          {!product.unit.is_active && <span className="text-[11px] text-amber-700">nonaktif</span>}
-                        </span>
+                    <TableCell className="py-3 text-right">
+                      {product.inventory_type === "RAW_MATERIAL" ? (
+                        <>
+                          <span className={cn("font-semibold tabular-nums", product.stock <= 0 ? "text-red-700" : product.is_low_stock ? "text-amber-700" : "text-foreground")}>
+                            {quantityFormatter.format(product.stock)}
+                          </span>{" "}
+                          <span className="text-xs text-muted-foreground">{product.unit?.abbreviation}</span>
+                          {product.minimum_stock !== null && (
+                            <span className={cn("block text-[11px]", product.is_low_stock ? "font-medium text-amber-700" : "text-muted-foreground")}>
+                              {product.is_low_stock ? "Menipis · " : ""}min. {quantityFormatter.format(product.minimum_stock)}
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">Di register aset</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="py-3 text-right">
+                      {product.inventory_type === "RAW_MATERIAL" ? (
+                        product.average_cost !== null ? (
+                          <>
+                            <span className="font-semibold text-foreground tabular-nums">{formatRupiah(product.average_cost)}</span>
+                            <span className="block text-[11px] text-muted-foreground">rata-rata / {product.unit?.abbreviation}</span>
+                          </>
+                        ) : (
+                          <span className="text-xs text-amber-700">Belum ada</span>
+                        )
                       ) : (
                         <span className="text-muted-foreground">—</span>
                       )}
@@ -129,7 +155,7 @@ export function ProductsTable({ items, canUpdate, canDelete, canViewStockCard = 
                     {hasActions && (
                       <TableCell className={cn(stickyCellClassName, "right-0 py-3 pr-5", isHighlighted && "animate-row-highlight", !isAtEnd && rightShadow)}>
                         <div className="flex items-center justify-end gap-1">
-                          {canViewStockCard && (
+                          {canViewStockCard && product.inventory_type === "RAW_MATERIAL" && (
                             <Tooltip>
                               <TooltipTrigger asChild>
                                 <Button asChild variant="ghost" size="icon" className="size-9 rounded-lg text-stone-500 hover:bg-brand-light hover:text-brand-dark">

@@ -29,6 +29,7 @@ export function createProductReferenceSchema(codeField: CodeFieldRules) {
   return z.object({
     name: z.string().trim().min(1, "Nama wajib diisi.").max(NAME_MAX_LENGTH, `Nama maksimal ${NAME_MAX_LENGTH} karakter.`),
     code,
+    type: z.string(),
     description: z.string().trim().max(DESCRIPTION_MAX_LENGTH, `Deskripsi maksimal ${DESCRIPTION_MAX_LENGTH} karakter.`),
     is_active: z.boolean(),
   }) satisfies z.ZodType<ProductReferenceFormValues>
@@ -37,10 +38,12 @@ export function createProductReferenceSchema(codeField: CodeFieldRules) {
 export function toProductReferenceFormValues<TRecord extends ProductReferenceRecord>(
   record: TRecord | null,
   getCode: (record: TRecord) => string,
+  type?: { getValue: (record: TRecord) => string; defaultValue: string },
 ): ProductReferenceFormValues {
   return {
     name: record?.name ?? "",
     code: record ? getCode(record) : "",
+    type: type ? (record ? type.getValue(record) : type.defaultValue) : "",
     description: record?.description ?? "",
     is_active: record?.is_active ?? true,
   }

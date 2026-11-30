@@ -1,5 +1,5 @@
 import { useCallback, type ReactNode } from "react"
-import { CalendarClock, CircleAlert, ClipboardList, Lock, PackageSearch, Plus, RefreshCw, Sigma, StickyNote, UserRound, type LucideIcon } from "lucide-react"
+import { CalendarClock, CircleAlert, ClipboardList, Lock, PackageSearch, Plus, RefreshCw, Sigma, StickyNote, Truck, UserRound, Wallet, type LucideIcon } from "lucide-react"
 import { Link, useParams } from "react-router-dom"
 
 import { BackToListButton } from "@/components/shared/back-to-list-button"
@@ -13,9 +13,12 @@ import { ProductThumbnail } from "@/features/products/components/products-table"
 import { formatQuantity, formatTransactionDate } from "@/features/inventory/lib/inventory-format"
 import { useApiResource } from "@/hooks/use-api-resource"
 import { useListReturnHref } from "@/hooks/use-list-return-href"
+import { formatRupiah } from "@/lib/currency"
 import { cn } from "@/lib/utils"
 import { inventoryService } from "@/services/inventory.service"
-import type { StockIn } from "@/types/inventory"
+import type { PurchasePaymentMethod, StockIn } from "@/types/inventory"
+
+const paymentLabels: Record<PurchasePaymentMethod, string> = { CASH: "Tunai", BANK: "Transfer bank", CREDIT: "Tempo (utang usaha)" }
 
 const headClassName = "text-xs font-semibold tracking-wide text-muted-foreground uppercase"
 
@@ -93,8 +96,20 @@ export default function StockInDetailPage() {
         <SummaryTile icon={CalendarClock} label="Tanggal transaksi" value={transactionDate ? transactionDate.date : "—"} hint={transactionDate?.time} />
         <SummaryTile icon={UserRound} label="Dicatat oleh" value={stockIn.created_by?.name ?? "—"} hint={stockIn.created_by?.username ? `@${stockIn.created_by.username}` : undefined} />
         <SummaryTile icon={ClipboardList} label="Jenis barang" value={String(stockIn.items_count ?? stockIn.items?.length ?? 0)} hint="produk berbeda" />
-        <SummaryTile icon={Sigma} label="Total qty masuk" value={formatQuantity(stockIn.total_qty ?? 0)} hint="semua satuan" emphasize />
+        <SummaryTile icon={Sigma} label="Total qty masuk" value={formatQuantity(stockIn.total_qty ?? 0)} hint="dalam satuan dasar" emphasize />
       </section>
+
+      {stockIn.total_cost !== null && stockIn.total_cost !== undefined ? (
+        <section aria-label="Data pembelian" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <SummaryTile icon={Wallet} label="Total pembelian" value={formatRupiah(stockIn.total_cost)} hint="sudah dijurnal" emphasize />
+          <SummaryTile icon={Truck} label="Pemasok" value={stockIn.supplier_name ?? "—"} />
+          <SummaryTile icon={Wallet} label="Pembayaran" value={stockIn.payment_method ? paymentLabels[stockIn.payment_method] : "—"} />
+        </section>
+      ) : (
+        <p className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-900">
+          Barang masuk ini dicatat tanpa harga beli, jadi tidak memperbarui harga modal rata-rata dan tidak membuat jurnal pembelian.
+        </p>
+      )}
 
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="flex gap-3 rounded-2xl border border-border bg-card px-5 py-4">
@@ -155,6 +170,8 @@ function ItemsCard({ stockIn }: { stockIn: StockIn }) {
             <TableHead className={cn(headClassName, "w-40")}>Kategori</TableHead>
             <TableHead className={cn(headClassName, "w-28")}>Satuan</TableHead>
             <TableHead className={cn(headClassName, "w-32 text-right")}>Qty masuk</TableHead>
+            <TableHead className={cn(headClassName, "w-36 text-right")}>Harga / satuan</TableHead>
+            <TableHead className={cn(headClassName, "w-36 text-right")}>Subtotal</TableHead>
             <TableHead className={cn(headClassName, "w-32 pr-5 text-right")}>Stok saat ini</TableHead>
           </TableRow>
         </TableHeader>
@@ -177,7 +194,21 @@ function ItemsCard({ stockIn }: { stockIn: StockIn }) {
               </TableCell>
               <TableCell className="py-3 text-right">
                 <span className="font-semibold text-emerald-700 tabular-nums">+{formatQuantity(item.qty)}</span>
+                {item.purchase_unit && item.purchase_quantity !== null && item.purchase_quantity !== undefined && (
+                  <span className="block text-[11px] text-muted-foreground tabular-nums">
+                    dari {formatQuantity(item.purchase_quantity)} {item.purchase_unit.abbreviation}
+                  </span>
+                )}
               </TableCell>
+              <TableCell className="py-3 text-right tabular-nums">
+                {item.unit_cost !== null && item.unit_cost !== undefined ? formatRupiah(item.unit_cost) : "—"}
+                {item.purchase_unit && item.purchase_unit_cost !== null && item.purchase_unit_cost !== undefined && (
+                  <span className="block text-[11px] text-muted-foreground">
+                    {formatRupiah(item.purchase_unit_cost)} / {item.purchase_unit.abbreviation}
+                  </span>
+                )}
+              </TableCell>
+              <TableCell className="py-3 text-right font-semibold tabular-nums">{item.total_cost !== null && item.total_cost !== undefined ? formatRupiah(item.total_cost) : "—"}</TableCell>
               <TableCell className="py-3 pr-5 text-right text-foreground tabular-nums">
                 {item.product ? formatQuantity(item.product.stock) : "—"}
               </TableCell>
@@ -202,6 +233,7 @@ function ItemsCard({ stockIn }: { stockIn: StockIn }) {
                 +{formatQuantity(item.qty)} {item.product?.unit?.abbreviation}
               </p>
               <p className="text-[11px] text-muted-foreground tabular-nums">Stok {item.product ? formatQuantity(item.product.stock) : "—"}</p>
+              {item.total_cost !== null && item.total_cost !== undefined && <p className="text-[11px] font-medium text-foreground tabular-nums">{formatRupiah(item.total_cost)}</p>}
             </div>
           </li>
         ))}

@@ -69,6 +69,26 @@ export function translateInventoryError(message: string): string {
     return "Tanggal transaksi tidak valid."
   }
 
+  if (/is an inventory asset/i.test(message)) {
+    return "Barang ini barang inventaris (aset), tidak punya stok. Catat di Aset Inventaris."
+  }
+
+  if (/cannot be converted to|unit .*convert/i.test(message)) {
+    return "Satuan ini belum punya konversi ke satuan dasar barang. Tambahkan konversi satuan atau pilih satuan lain."
+  }
+
+  if (/less than 0.01|below 0.01/i.test(message)) {
+    return "Jumlah terlalu kecil setelah dikonversi ke satuan dasar."
+  }
+
+  if (/unit cost field is required|unit_cost field is required/i.test(message)) {
+    return "Isi harga beli untuk setiap barang."
+  }
+
+  if (/payment method field is required|payment_method field is required/i.test(message)) {
+    return "Pilih metode pembayaran pembelian."
+  }
+
   if (/selected purpose is invalid|purpose field is required/i.test(message)) {
     return "Pilih tujuan pengeluaran barang."
   }
