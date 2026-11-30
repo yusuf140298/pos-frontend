@@ -17,6 +17,7 @@ import { StockCardProductSelect } from "@/features/stock-card/components/stock-c
 import { isMovementType, movementReferenceRoute, movementTypeDefinition, movementTypes } from "@/features/stock-card/config/movement-types"
 import { useApiResource } from "@/hooks/use-api-resource"
 import { DEFAULT_PER_PAGE, useListUrlState } from "@/hooks/use-list-url-state"
+import { formatRupiah } from "@/lib/currency"
 import { cn } from "@/lib/utils"
 import { inventoryService } from "@/services/inventory.service"
 import type { StockCardParams, StockMovement } from "@/types/inventory"
@@ -260,11 +261,32 @@ function StockCardView({ productId, params, paramsKey, rawEndDate, updateParams,
       </div>
 
       <section aria-label={`Ringkasan periode ${periodLabel}`} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <SummaryTile icon={Flag} label="Stok awal" value={formatQuantity(summary.opening_stock)} unit={unit} hint={periodLabel} />
-        <SummaryTile icon={ArrowDownToLine} label="Total masuk" value={`+${formatQuantity(summary.total_in)}`} unit={unit} tone="in" />
-        <SummaryTile icon={ArrowUpFromLine} label="Total keluar" value={`−${formatQuantity(summary.total_out)}`} unit={unit} tone="out" />
-        <SummaryTile icon={ScrollText} label="Stok akhir" value={formatQuantity(summary.closing_stock)} unit={unit} hint="Stok awal + masuk − keluar" emphasize />
+        <SummaryTile icon={Flag} label="Stok awal" value={formatQuantity(summary.opening_stock)} unit={unit} hint={summary.opening_value !== undefined ? `Nilai ${formatRupiah(summary.opening_value)}` : periodLabel} />
+        <SummaryTile icon={ArrowDownToLine} label="Total masuk" value={`+${formatQuantity(summary.total_in)}`} unit={unit} tone="in" hint={summary.value_in !== undefined ? `Nilai ${formatRupiah(summary.value_in)}` : undefined} />
+        <SummaryTile icon={ArrowUpFromLine} label="Total keluar" value={`−${formatQuantity(summary.total_out)}`} unit={unit} tone="out" hint={summary.value_out !== undefined ? `Nilai ${formatRupiah(summary.value_out)}` : undefined} />
+        <SummaryTile
+          icon={ScrollText}
+          label="Stok akhir"
+          value={formatQuantity(summary.closing_stock)}
+          unit={unit}
+          hint={summary.closing_value !== undefined ? `Nilai ${formatRupiah(summary.closing_value)}` : "Stok awal + masuk − keluar"}
+          emphasize
+        />
       </section>
+
+      {summary.average_cost !== undefined && (
+        <p className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl border border-border bg-card px-5 py-3 text-sm text-muted-foreground">
+          <span>
+            Harga modal rata-rata: <span className="font-semibold text-foreground">{summary.average_cost !== null ? `${formatRupiah(summary.average_cost)} / ${unit}` : "belum ada"}</span>
+          </span>
+          <span>
+            Nilai stok saat ini: <span className="font-semibold text-foreground">{summary.current_value !== null && summary.current_value !== undefined ? formatRupiah(summary.current_value) : "—"}</span>
+          </span>
+          {(summary.uncosted_movements ?? 0) > 0 && (
+            <span className="text-amber-800">{summary.uncosted_movements} pergerakan tercatat sebelum barang punya harga modal, jadi bernilai Rp 0.</span>
+          )}
+        </p>
+      )}
 
       <section aria-label="Riwayat pergerakan stok" className={cn("overflow-hidden rounded-2xl border border-border bg-card shadow-soft", status === "loading" && "opacity-60")}>
         {movements.length === 0 ? (
@@ -343,7 +365,7 @@ function MovementsTable({ movements, unit, canOpen }: { movements: StockMovement
   return (
     <>
       <div className="hidden overflow-x-auto md:block">
-        <Table className="min-w-[900px]">
+        <Table className="min-w-[1180px]">
           <TableHeader>
             <TableRow className="bg-stone-50/80 hover:bg-stone-50/80">
               <TableHead className={cn(headClassName, "w-36 pl-5")}>Tanggal</TableHead>
@@ -353,6 +375,8 @@ function MovementsTable({ movements, unit, canOpen }: { movements: StockMovement
               <TableHead className={cn(headClassName, "w-24 text-right")}>Masuk</TableHead>
               <TableHead className={cn(headClassName, "w-24 text-right")}>Keluar</TableHead>
               <TableHead className={cn(headClassName, "w-28 text-right")}>Saldo</TableHead>
+              <TableHead className={cn(headClassName, "w-32 text-right")}>Nilai</TableHead>
+              <TableHead className={cn(headClassName, "w-36 text-right")}>Saldo nilai</TableHead>
               <TableHead className={cn(headClassName, "w-36 pr-5")}>Oleh</TableHead>
             </TableRow>
           </TableHeader>
@@ -401,6 +425,17 @@ function MovementsTable({ movements, unit, canOpen }: { movements: StockMovement
                   <TableCell className="py-3 text-right font-semibold text-foreground tabular-nums">
                     {formatQuantity(balance)} <span className="text-xs font-normal text-muted-foreground">{unit}</span>
                   </TableCell>
+                  <TableCell className="py-3 text-right tabular-nums">
+                    {movement.total_cost !== null && movement.total_cost !== undefined ? (
+                      <>
+                        <span className={movement.qty_in > 0 ? "text-emerald-700" : "text-red-600"}>{formatRupiah(movement.total_cost)}</span>
+                        {movement.unit_cost !== null && movement.unit_cost !== undefined && <span className="block text-[11px] text-muted-foreground">@ {formatRupiah(movement.unit_cost)}</span>}
+                      </>
+                    ) : (
+                      <span className="text-xs text-amber-700">Tanpa nilai</span>
+                    )}
+                  </TableCell>
+                  <TableCell className="py-3 text-right font-semibold tabular-nums">{movement.balance_value_after !== undefined ? formatRupiah(movement.balance_value_after) : "—"}</TableCell>
                   <TableCell className="max-w-0 py-3 pr-5">
                     <p className="truncate text-sm text-muted-foreground">{movement.created_by?.name ?? "—"}</p>
                   </TableCell>
@@ -433,6 +468,7 @@ function MovementsTable({ movements, unit, canOpen }: { movements: StockMovement
                 <p className="text-xs text-muted-foreground">
                   Saldo {formatQuantity(balance)} {unit}
                 </p>
+                {movement.balance_value_after !== undefined && <p className="text-xs text-muted-foreground">Nilai {formatRupiah(movement.balance_value_after)}</p>}
               </div>
             </li>
           )

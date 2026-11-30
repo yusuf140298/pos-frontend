@@ -3,7 +3,7 @@ import { useCallback } from "react"
 import { useAuth } from "@/features/auth/hooks/use-auth"
 import { useApiResource } from "@/hooks/use-api-resource"
 import { categoryService, unitService } from "@/services/product-reference.service"
-import type { ProductReferenceListParams } from "@/types/product"
+import type { InventoryType, ProductReferenceListParams } from "@/types/product"
 
 /** The largest page the backend allows (per_page max:100), alphabetical. */
 const ALL_RECORDS: ProductReferenceListParams = {
@@ -21,6 +21,8 @@ export interface ReferenceOption {
   /** Category code or unit abbreviation. */
   shortName: string
   isActive: boolean
+  /** Categories only: which items may use it (GENERAL = both). */
+  inventoryType?: InventoryType
 }
 
 export interface ProductReferenceOptions {
@@ -52,6 +54,7 @@ const loadCategories = async (signal: AbortSignal): Promise<ReferenceOption[]> =
     name: category.name,
     shortName: category.code,
     isActive: category.is_active,
+    inventoryType: category.inventory_type,
   }))
 
 const loadUnits = async (signal: AbortSignal): Promise<ReferenceOption[]> =>

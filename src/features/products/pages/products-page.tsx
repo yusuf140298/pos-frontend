@@ -18,6 +18,7 @@ import { usePaginatedResource } from "@/hooks/use-paginated-resource"
 import { decimalToRupiahInput, formatRupiahInput, rupiahInputToDecimal } from "@/lib/currency"
 import { cn } from "@/lib/utils"
 import { productService } from "@/services/product.service"
+import { inventoryTypes, isItemType, itemTypes } from "@/features/products/lib/inventory-types"
 import type { Product, ProductListParams } from "@/types/product"
 
 const numberFormatter = new Intl.NumberFormat("id-ID")
@@ -35,8 +36,10 @@ const sortOptions = {
   oldest: { label: "Terlama ditambahkan", sort_by: "created_at", sort_direction: "asc" },
   name_asc: { label: "Nama A–Z", sort_by: "name", sort_direction: "asc" },
   code_asc: { label: "Kode A–Z", sort_by: "code", sort_direction: "asc" },
-  price_asc: { label: "Harga beli terendah", sort_by: "price", sort_direction: "asc" },
-  price_desc: { label: "Harga beli tertinggi", sort_by: "price", sort_direction: "desc" },
+  price_asc: { label: "Harga terendah", sort_by: "price", sort_direction: "asc" },
+  price_desc: { label: "Harga tertinggi", sort_by: "price", sort_direction: "desc" },
+  stock_asc: { label: "Stok paling sedikit", sort_by: "stock", sort_direction: "asc" },
+  type_asc: { label: "Jenis barang", sort_by: "inventory_type", sort_direction: "asc" },
 } as const satisfies Record<string, { label: string; sort_by: string; sort_direction: "asc" | "desc" }>
 
 type SortOption = keyof typeof sortOptions
@@ -85,11 +88,16 @@ export default function ProductsPage() {
   const location = useLocation()
   const { searchParams, search, page, perPage, updateParams, searchInput, changeSearch, clearSearchInput } = useListUrlState()
   const activeParameter = searchParams.get("active")
+  const typeParameter = searchParams.get("type")
+  const inventoryType = isItemType(typeParameter) ? typeParameter : null
+  const isLowStock = searchParams.get("low_stock") === "1"
   const sort = readSort(searchParams.get("sort"))
   const { sort_by: sortBy, sort_direction: sortDirection } = sortOptions[sort]
 
   const params: ProductListParams = {
     search,
+    inventory_type: inventoryType,
+    low_stock: isLowStock,
     category_id: readId(searchParams.get("category")),
     unit_id: readId(searchParams.get("unit")),
     is_active: activeParameter === "1" ? true : activeParameter === "0" ? false : null,
@@ -113,6 +121,8 @@ export default function ProductsPage() {
 
   const hasFilters =
     params.search !== "" ||
+    inventoryType !== null ||
+    isLowStock ||
     params.category_id !== null ||
     params.unit_id !== null ||
     params.is_active !== null ||
@@ -122,12 +132,12 @@ export default function ProductsPage() {
   const resetFilters = () => {
     clearSearchInput()
     setPriceResetKey((key) => key + 1)
-    updateParams({ q: null, category: null, unit: null, active: null, min: null, max: null })
+    updateParams({ q: null, type: null, low_stock: null, category: null, unit: null, active: null, min: null, max: null })
   }
 
   const createButton = canCreate && (
     <Button asChild className="h-10 gap-2 rounded-xl px-4 font-semibold shadow-brand">
-      <Link to="/products/create" state={{ listSearch: location.search }}>
+      <Link to={inventoryType ? `/products/create?type=${inventoryType}` : "/products/create"} state={{ listSearch: location.search }}>
         <Plus className="size-4" aria-hidden="true" />
         Tambah barang
       </Link>
@@ -139,7 +149,7 @@ export default function ProductsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Master Barang" title="Data Barang" description="Kelola barang untuk dijual maupun diolah, beserta kategori, satuan, dan harga belinya." actions={createButton} />
+      <PageHeader eyebrow="Master Inventory" title="Data Inventory" description="Bahan baku (punya stok dan harga modal) dan barang inventaris (peralatan, perabot) beserta kategori dan satuannya." actions={createButton} />
 
       <section aria-label="Daftar barang" className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
         {/* Container queries: the space depends on the sidebar, not just the viewport. */}
@@ -193,6 +203,43 @@ export default function ProductsPage() {
                 )
               })}
             </div>
+          </div>
+
+          <div className="flex flex-col gap-3 @xl/toolbar:flex-row @xl/toolbar:items-center">
+            <div role="group" aria-label="Filter jenis barang" className="grid w-full grid-cols-3 rounded-xl bg-stone-100 p-1 @xl/toolbar:inline-grid @xl/toolbar:w-auto @xl/toolbar:auto-cols-max @xl/toolbar:grid-flow-col @xl/toolbar:grid-cols-none">
+              {[null, ...itemTypes].map((type) => {
+                const isSelected = inventoryType === type
+
+                return (
+                  <button
+                    key={type ?? "all"}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => updateParams({ type, ...(type === "INVENTORY_ASSET" && { low_stock: null }) })}
+                    className={cn(
+                      "h-8 rounded-lg px-3 text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      isSelected ? "bg-card text-foreground shadow-sm" : "text-stone-500 hover:text-foreground",
+                    )}
+                  >
+                    {type ? inventoryTypes[type].label : "Semua jenis"}
+                  </button>
+                )
+              })}
+            </div>
+            {inventoryType !== "INVENTORY_ASSET" && (
+              <button
+                type="button"
+                aria-pressed={isLowStock}
+                onClick={() => updateParams({ low_stock: isLowStock ? null : "1" })}
+                className={cn(
+                  "inline-flex h-10 items-center gap-2 rounded-xl border px-3.5 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  isLowStock ? "border-amber-300 bg-amber-50 text-amber-800" : "border-border text-stone-600 hover:bg-stone-50",
+                )}
+              >
+                <CircleAlert className="size-4" aria-hidden="true" />
+                Stok menipis
+              </button>
+            )}
           </div>
 
           <div className="grid grid-cols-1 gap-3 @xl/toolbar:grid-cols-2 @5xl/toolbar:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">

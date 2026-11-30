@@ -20,6 +20,7 @@ import {
   type ReferenceOption,
 } from "@/features/products/hooks/use-product-reference-options"
 import { useAutoProductCode } from "@/features/products/hooks/use-auto-product-code"
+import { acceptsCategory, inventoryTypes, itemTypes } from "@/features/products/lib/inventory-types"
 import { describeProductError, translateProductFieldError } from "@/features/products/lib/product-errors"
 import { saveProduct, type ProductSaveStep } from "@/features/products/lib/save-product"
 import {
@@ -33,16 +34,18 @@ import {
 } from "@/features/products/schemas/product-schema"
 import { useImageDraft } from "@/hooks/use-image-draft"
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard"
-import { formatRupiahInput } from "@/lib/currency"
+import { formatRupiah, formatRupiahInput } from "@/lib/currency"
 import { cn } from "@/lib/utils"
 import { isApiError } from "@/types/api"
-import type { Product } from "@/types/product"
+import type { ItemType, Product } from "@/types/product"
 
 interface ProductFormProps {
   /** The product to edit, or null to create one. */
   product: Product | null
   /** Where "Batal" goes: the list, with its previous filters. */
   cancelHref: string
+  /** Type preselected for a new item (e.g. from the list's type filter). */
+  initialType?: ItemType
   onSaved: (product: Product) => void
 }
 
@@ -60,11 +63,11 @@ const inputClassName = "h-11 rounded-xl"
  * status. New products get an automatic code from their category (can be switched to manual).
  * Leaving with unsaved changes asks first.
  */
-export function ProductForm({ product, cancelHref, onSaved }: ProductFormProps) {
+export function ProductForm({ product, cancelHref, onSaved, initialType = "RAW_MATERIAL" }: ProductFormProps) {
   const mode = product ? "edit" : "create"
   const form = useForm<ProductFormValues>({
     resolver: zodResolver(productSchema),
-    defaultValues: toProductFormValues(product),
+    defaultValues: toProductFormValues(product, initialType),
     mode: "onTouched",
   })
   const image = useImageDraft(product?.image_url ?? null)
@@ -80,8 +83,21 @@ export function ProductForm({ product, cancelHref, onSaved }: ProductFormProps) 
   const hasChanges = isDirty || image.hasChanges
   const { blocker, allowNextNavigation } = useUnsavedChangesGuard(hasChanges && !isSubmitting)
 
-  const [description, unitId, categoryId] = useWatch({ control: form.control, name: ["description", "unit_id", "category_id"] })
+  const [description, unitId, categoryId, inventoryType, notes] = useWatch({ control: form.control, name: ["description", "unit_id", "category_id", "inventory_type", "notes"] })
   const unitAbbreviation = units.items.find((unit) => String(unit.id) === unitId)?.shortName ?? product?.unit?.abbreviation
+  const isRawMaterial = inventoryType === "RAW_MATERIAL"
+  /** Categories an item of the chosen type may use: that type or GENERAL. */
+  const typeCategories = { ...categories, items: categories.items.filter((category) => acceptsCategory(inventoryType, category.inventoryType)) }
+
+  const changeType = (next: ItemType) => {
+    form.setValue("inventory_type", next, { shouldDirty: true })
+    const category = categories.items.find((option) => String(option.id) === form.getValues("category_id"))
+
+    // A category of the other type cannot be kept (the API refuses it).
+    if (category && !acceptsCategory(next, category.inventoryType)) {
+      form.setValue("category_id", "", { shouldDirty: true })
+    }
+  }
 
   /** New products get "<category code>-<number>" automatically; existing codes are never rewritten. */
   const [isAutoCode, setIsAutoCode] = useState(mode === "create")
@@ -198,7 +214,56 @@ export function ProductForm({ product, cancelHref, onSaved }: ProductFormProps) 
 
             <Separator />
 
-            <FormSection title="Informasi barang" description="Kategori menentukan kode barang otomatis.">
+            <FormSection title="Jenis barang" description="Menentukan di mana data barang dicatat. Bisa diubah selama barang belum punya riwayat stok, resep, atau aset.">
+              <FormField
+                control={form.control}
+                name="inventory_type"
+                render={({ field }) => (
+                  <FormItem>
+                    <div role="radiogroup" aria-label="Jenis barang" className="grid gap-3 @xl/product:grid-cols-2">
+                      {itemTypes.map((type) => {
+                        const info = inventoryTypes[type]
+                        const Icon = info.icon
+                        const isSelected = field.value === type
+
+                        return (
+                          <button
+                            key={type}
+                            type="button"
+                            role="radio"
+                            aria-checked={isSelected}
+                            disabled={isSubmitting}
+                            onClick={() => changeType(type)}
+                            className={cn(
+                              "flex items-start gap-3 rounded-xl border p-4 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
+                              isSelected ? "border-brand bg-brand-light/50 ring-1 ring-brand" : "border-border hover:bg-stone-50",
+                            )}
+                          >
+                            <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", isSelected ? "bg-brand text-white" : "bg-stone-100 text-stone-500")}>
+                              <Icon className="size-4" aria-hidden="true" />
+                            </span>
+                            <span className="min-w-0">
+                              <span className="block text-sm font-semibold text-foreground">{info.label}</span>
+                              <span className="mt-0.5 block text-xs text-muted-foreground">{info.description}</span>
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                    {mode === "edit" && product && field.value !== product.inventory_type && (
+                      <FormDescription className="text-amber-700">
+                        Mengubah jenis ditolak server bila barang sudah punya riwayat stok, dipakai resep, atau sudah punya aset terdaftar.
+                      </FormDescription>
+                    )}
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </FormSection>
+
+            <Separator />
+
+            <FormSection title="Informasi barang" description="Kategori menentukan kode barang otomatis. Hanya kategori yang sesuai jenis barang (atau Umum) yang ditampilkan.">
               <div className="grid grid-cols-1 gap-5 @xl/product:grid-cols-2">
                 <FormField
                   control={form.control}
@@ -210,9 +275,9 @@ export function ProductForm({ product, cancelHref, onSaved }: ProductFormProps) 
                       </FormLabel>
                       <ReferenceSelect
                         field={field}
-                        options={categories}
+                        options={typeCategories}
                         current={product?.category ? { id: product.category.id, name: product.category.name, shortName: product.category.code, isActive: product.category.is_active } : null}
-                        placeholder="Pilih kategori"
+                        placeholder={typeCategories.items.length === 0 && categories.status === "success" ? `Belum ada kategori ${inventoryTypes[inventoryType].label.toLowerCase()}` : "Pilih kategori"}
                         entityLabel="kategori"
                         manageHref="/categories"
                         disabled={isSubmitting}
@@ -328,12 +393,44 @@ export function ProductForm({ product, cancelHref, onSaved }: ProductFormProps) 
                     </FormItem>
                   )}
                 />
+                <FormField
+                  control={form.control}
+                  name="notes"
+                  render={({ field }) => (
+                    <FormItem className="@xl/product:col-span-2">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <FormLabel>Catatan</FormLabel>
+                        <span className="text-xs text-muted-foreground tabular-nums" aria-hidden="true">
+                          {notes.length}/{DESCRIPTION_MAX_LENGTH}
+                        </span>
+                      </div>
+                      <FormControl>
+                        <Textarea
+                          {...field}
+                          rows={2}
+                          placeholder={isRawMaterial ? "Contoh: beli per dus isi 40 (opsional)" : "Contoh: garansi 1 tahun (opsional)"}
+                          maxLength={DESCRIPTION_MAX_LENGTH}
+                          disabled={isSubmitting}
+                          className="min-h-20 resize-y rounded-xl"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
               </div>
             </FormSection>
 
             <Separator />
 
-            <FormSection title="Satuan & harga beli" description="Harga beli per satuan untuk catatan pembelian. Harga jual diatur di modul penjualan.">
+            <FormSection
+              title={isRawMaterial ? "Satuan, harga & stok minimum" : "Satuan & harga"}
+              description={
+                isRawMaterial
+                  ? "Stok dan harga modal selalu dicatat dalam satuan dasar. Satuan beli dan satuan pakai harus punya konversi ke satuan dasar."
+                  : "Barang inventaris tidak punya stok; setiap unitnya dicatat di Aset Inventaris."
+              }
+            >
               <div className="grid grid-cols-1 gap-5 @xl/product:grid-cols-2">
                 <FormField
                   control={form.control}
@@ -341,7 +438,7 @@ export function ProductForm({ product, cancelHref, onSaved }: ProductFormProps) 
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>
-                        Satuan <RequiredMark />
+                        Satuan dasar <RequiredMark />
                       </FormLabel>
                       <ReferenceSelect
                         field={field}
@@ -352,6 +449,7 @@ export function ProductForm({ product, cancelHref, onSaved }: ProductFormProps) 
                         manageHref="/units"
                         disabled={isSubmitting}
                       />
+                      {isRawMaterial && <FormDescription>Satuan stok, harga modal, dan kartu stok. Tidak bisa diganti setelah ada riwayat stok.</FormDescription>}
                       <FormMessage />
                     </FormItem>
                   )}
@@ -362,7 +460,7 @@ export function ProductForm({ product, cancelHref, onSaved }: ProductFormProps) 
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>
-                        Harga beli <RequiredMark />
+                        {isRawMaterial ? "Harga beli" : "Harga"} <RequiredMark />
                       </FormLabel>
                       <div className="relative">
                         <span aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-sm font-medium text-muted-foreground">
@@ -385,11 +483,86 @@ export function ProductForm({ product, cancelHref, onSaved }: ProductFormProps) 
                           </span>
                         )}
                       </div>
-                      <FormDescription>Harga dari pemasok per satuan. Titik ditambahkan otomatis, koma untuk desimal.</FormDescription>
+                      <FormDescription>Harga acuan per satuan dasar (bukan harga modal). Titik ditambahkan otomatis, koma untuk desimal.</FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
+                {isRawMaterial && (
+                  <>
+                    <FormField
+                      control={form.control}
+                      name="purchase_unit_id"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Satuan beli</FormLabel>
+                          <ReferenceSelect
+                            field={field}
+                            options={units}
+                            current={product?.purchase_unit ? { id: product.purchase_unit.id, name: product.purchase_unit.name, shortName: product.purchase_unit.abbreviation, isActive: product.purchase_unit.is_active } : null}
+                            placeholder="Sama dengan satuan dasar"
+                            entityLabel="satuan"
+                            manageHref="/units"
+                            noneLabel="Sama dengan satuan dasar"
+                            disabled={isSubmitting}
+                          />
+                          <FormDescription>Satuan bawaan saat barang masuk, mis. dus.</FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="usage_unit_id"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Satuan pakai</FormLabel>
+                          <ReferenceSelect
+                            field={field}
+                            options={units}
+                            current={product?.usage_unit ? { id: product.usage_unit.id, name: product.usage_unit.name, shortName: product.usage_unit.abbreviation, isActive: product.usage_unit.is_active } : null}
+                            placeholder="Sama dengan satuan dasar"
+                            entityLabel="satuan"
+                            manageHref="/units"
+                            noneLabel="Sama dengan satuan dasar"
+                            disabled={isSubmitting}
+                          />
+                          <FormDescription>Satuan bawaan di resep, mis. gram.</FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="minimum_stock"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Stok minimum</FormLabel>
+                          <div className="relative">
+                            <FormControl>
+                              <Input {...field} inputMode="decimal" autoComplete="off" placeholder="Tidak diatur" disabled={isSubmitting} className={cn(inputClassName, "pr-16 tabular-nums")} />
+                            </FormControl>
+                            {unitAbbreviation && (
+                              <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-sm text-muted-foreground">
+                                {unitAbbreviation}
+                              </span>
+                            )}
+                          </div>
+                          <FormDescription>Barang ditandai menipis bila stok sama atau di bawah angka ini.</FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    {product && product.inventory_type === "RAW_MATERIAL" && (
+                      <div className="grid grid-cols-3 gap-3 rounded-xl border border-border bg-stone-50/70 p-3.5 text-sm @xl/product:col-span-2">
+                        <StockFact label="Stok saat ini" value={`${quantityFormatter.format(product.stock)} ${product.unit?.abbreviation ?? ""}`} warning={product.is_low_stock ? "Menipis" : undefined} />
+                        <StockFact label="Harga modal rata-rata" value={product.average_cost !== null ? formatRupiah(product.average_cost) : "Belum ada"} />
+                        <StockFact label="Harga beli terakhir" value={product.last_purchase_cost !== null ? formatRupiah(product.last_purchase_cost) : "Belum ada"} />
+                        <p className="col-span-3 text-xs text-muted-foreground">Hanya berubah lewat barang masuk, barang keluar, dan penyesuaian stok.</p>
+                      </div>
+                    )}
+                  </>
+                )}
                 <FormField
                   control={form.control}
                   name="is_active"
@@ -399,8 +572,10 @@ export function ProductForm({ product, cancelHref, onSaved }: ProductFormProps) 
                         <FormLabel className="cursor-pointer">Status aktif</FormLabel>
                         <FormDescription>
                           {field.value
-                            ? "Barang dapat dipakai untuk dijual maupun diolah (bahan baku)."
-                            : "Barang tidak ditawarkan untuk dijual atau diolah. Datanya tetap tersimpan."}
+                            ? isRawMaterial
+                              ? "Bahan dapat dipakai di transaksi stok dan resep."
+                              : "Barang dapat didaftarkan sebagai aset."
+                            : "Barang tidak bisa dipilih di transaksi baru. Datanya tetap tersimpan."}
                         </FormDescription>
                       </div>
                       <FormControl>
@@ -465,6 +640,20 @@ function RequiredMark() {
   )
 }
 
+const quantityFormatter = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 })
+
+function StockFact({ label, value, warning }: { label: string; value: string; warning?: string }) {
+  return (
+    <div className="min-w-0">
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="truncate font-semibold tabular-nums">
+        {value}
+        {warning && <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-800">{warning}</span>}
+      </p>
+    </div>
+  )
+}
+
 function FormSection({ title, description, children }: { title: string; description: string; children: ReactNode }) {
   return (
     <section className="grid grid-cols-1 gap-5 @3xl/product:grid-cols-[220px_minmax(0,1fr)] @3xl/product:gap-8">
@@ -477,8 +666,10 @@ function FormSection({ title, description, children }: { title: string; descript
   )
 }
 
+const NONE_VALUE = "none"
+
 interface ReferenceSelectProps {
-  field: ControllerRenderProps<ProductFormValues, "category_id" | "unit_id">
+  field: ControllerRenderProps<ProductFormValues, "category_id" | "unit_id" | "purchase_unit_id" | "usage_unit_id">
   options: ProductReferenceOptions
   /** The product's current value; kept selectable even when it is now inactive. */
   current: ReferenceOption | null
@@ -486,6 +677,8 @@ interface ReferenceSelectProps {
   entityLabel: string
   manageHref: string
   disabled: boolean
+  /** Offers an empty choice with this label (stored as ""). */
+  noneLabel?: string
 }
 
 /**
@@ -500,6 +693,7 @@ function ReferenceSelect({
   entityLabel,
   manageHref,
   disabled,
+  noneLabel,
 }: ReferenceSelectProps) {
   const selectable = options.items.filter((option) => option.isActive || option.id === current?.id)
 
@@ -511,13 +705,19 @@ function ReferenceSelect({
 
   return (
     <>
-      <Select name={name} value={value} onValueChange={onChange} disabled={disabled || isLoading || selectable.length === 0}>
+      <Select
+        name={name}
+        value={noneLabel && value === "" ? NONE_VALUE : value}
+        onValueChange={(next) => onChange(next === NONE_VALUE ? "" : next)}
+        disabled={disabled || isLoading || (selectable.length === 0 && !noneLabel)}
+      >
         <FormControl>
           <SelectTrigger ref={ref} onBlur={onBlur} className="h-11 rounded-xl">
             <SelectValue placeholder={isLoading ? "Memuat…" : placeholder} />
           </SelectTrigger>
         </FormControl>
         <SelectContent>
+          {noneLabel && <SelectItem value={NONE_VALUE}>{noneLabel}</SelectItem>}
           {selectable.map((option) => (
             <SelectItem key={option.id} value={String(option.id)}>
               {option.name}

@@ -30,7 +30,7 @@ const translations: Array<[RegExp, string]> = [
   [/may appear only once per recipe/i, "Setiap bahan hanya boleh muncul sekali."],
   [/quantity must be greater than 0/i, "Jumlah harus lebih dari 0."],
   [/preparation loss must be between/i, "Susut persiapan harus antara 0 dan 99,99%."],
-  [/cannot be converted to the product's stock unit/i, "Satuan ini tidak bisa dikonversi ke satuan stok barang. Tambahkan konversi satuan di Master Barang › Satuan, atau pilih satuan lain."],
+  [/cannot be converted to the product's stock unit/i, "Satuan ini tidak bisa dikonversi ke satuan stok barang. Tambahkan konversi satuan di Master Inventory › Satuan, atau pilih satuan lain."],
   [/archived recipe cannot be changed/i, "Resep yang diarsipkan tidak bisa diubah."],
   [/has been used by sales or consumptions and is locked/i, "Resep ini sudah dipakai penjualan sehingga terkunci. Buat versi baru untuk mengubahnya."],
   [/Recipe item not found/i, "Bahan sudah tidak ada di resep."],

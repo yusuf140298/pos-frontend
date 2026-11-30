@@ -33,6 +33,8 @@ export interface MenuCostRow {
 export interface MenuCostParams {
   search: string
   menu_category_id: number | null
+  /** Server-side filter; meta.total counts the filtered menus. */
+  cost_status?: MenuCostStatus | null
   page: number
   per_page: number
 }
@@ -51,6 +53,8 @@ export interface MenuProfitabilityRow {
   /** False when some sold portions have no cost (no recipe / ingredient without cost). */
   cost_complete: boolean
   uncosted_quantity: number
+  /** total_cogs / quantity_sold from the sales snapshots; null when the cost is incomplete. */
+  hpp_per_unit?: number | null
   gross_profit: number | null
   food_cost_percentage: number | null
   gross_margin_percentage: number | null
@@ -92,6 +96,23 @@ export interface MenuRanking {
   period: ReportPeriod
   minimum_margin?: number
   sorted_by?: string
+}
+
+/** GET /v1/financial/reports/increasing-cost-menus: average HPP per portion vs the previous period of the same length (COSTED sales only). */
+export interface IncreasingCostReport {
+  rows: Array<{
+    menu_id: number
+    menu_name: string
+    previous_hpp_per_unit: number
+    current_hpp_per_unit: number
+    increase_amount: number
+    increase_percentage: number
+    current_quantity: number
+    previous_quantity: number
+  }>
+  previous_period: ReportPeriod
+  minimum_increase_percentage: number
+  period: ReportPeriod
 }
 
 /** One ingredient of GET /v1/inventory/reports/ingredient-consumption (stock ledger). */

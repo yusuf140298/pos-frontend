@@ -95,34 +95,6 @@ export function SidebarNav({ groups, collapsed = false, onNavigate }: SidebarNav
   )
 }
 
-const OPEN_PARENTS_KEY = "sidebar.openParents"
-
-function readOpenParents(): string[] {
-  try {
-    const stored: unknown = JSON.parse(window.localStorage.getItem(OPEN_PARENTS_KEY) ?? "[]")
-
-    return Array.isArray(stored) ? stored.filter((value): value is string => typeof value === "string") : []
-  } catch {
-    return []
-  }
-}
-
-function saveOpenParent(title: string, isOpen: boolean): void {
-  try {
-    const next = new Set(readOpenParents())
-
-    if (isOpen) {
-      next.add(title)
-    } else {
-      next.delete(title)
-    }
-
-    window.localStorage.setItem(OPEN_PARENTS_KEY, JSON.stringify([...next]))
-  } catch {
-    // Storage unavailable: the parent only stays open for this page.
-  }
-}
-
 interface SidebarNavParentProps {
   item: NavigationParent
   currentHref: string | null
@@ -131,14 +103,17 @@ interface SidebarNavParentProps {
 }
 
 /**
- * A collapsible parent with its pages. It opens on its own when it holds the current page, and
- * remembers when the user opened it. In the collapsed sidebar it shows its pages in a flyout.
+ * A collapsible parent with its pages. It is open while it holds the current page and closes on
+ * its own when another menu is opened. Opened by hand, it stays open only on the page where it
+ * was opened, so it never lingers after navigating elsewhere. In the collapsed sidebar it shows
+ * its pages in a flyout.
  */
 function SidebarNavParent({ item, currentHref, collapsed, onNavigate }: SidebarNavParentProps) {
   const Icon = item.icon
   const hasActiveChild = item.children.some((child) => child.href === currentHref)
-  const [isExpanded, setIsExpanded] = useState(() => readOpenParents().includes(item.title))
-  const isOpen = isExpanded || hasActiveChild
+  /** The page on which the user opened it by hand (null = not opened by hand). */
+  const [openedOn, setOpenedOn] = useState<string | null | undefined>(undefined)
+  const isOpen = hasActiveChild || (openedOn !== undefined && openedOn === currentHref)
   const contentId = `sidebar-group-${item.title.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`
 
   if (collapsed) {
@@ -193,8 +168,7 @@ function SidebarNavParent({ item, currentHref, collapsed, onNavigate }: SidebarN
             return
           }
 
-          setIsExpanded(!isOpen)
-          saveOpenParent(item.title, !isOpen)
+          setOpenedOn(isOpen ? undefined : currentHref)
         }}
         className={cn(
           "group/nav flex h-10 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors outline-none hover:bg-stone-100 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",

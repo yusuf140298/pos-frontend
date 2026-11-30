@@ -76,9 +76,13 @@ export function ProductReferencePage<TRecord extends ProductReferenceRecord, TPa
   const { searchParams, search, page, perPage, updateParams, searchInput, changeSearch, clearSearchInput } = useListUrlState()
   const statusParameter = searchParams.get("active")
   const sort = readSort(searchParams.get("sort"))
+  const { typeField } = config
+  const typeParameter = searchParams.get("type")
+  const typeFilter = typeField && typeField.options.some((option) => option.value === typeParameter) ? typeParameter : null
 
   const params: ProductReferenceListParams = {
     search,
+    ...(typeField && typeFilter && { [typeField.key]: typeFilter }),
     is_active: statusParameter === "1" ? true : statusParameter === "0" ? false : null,
     ...toSortParams(sort, codeField.sortKey),
     page,
@@ -93,11 +97,11 @@ export function ProductReferencePage<TRecord extends ProductReferenceRecord, TPa
 
   useClampPage(page, data?.meta.last_page, updateParams)
 
-  const hasFilters = params.search !== "" || params.is_active !== null
+  const hasFilters = params.search !== "" || params.is_active !== null || typeFilter !== null
 
   const resetFilters = () => {
     clearSearchInput()
-    updateParams({ q: null, active: null })
+    updateParams({ q: null, active: null, type: null })
   }
 
   const openCreate = () => setFormDialog((current) => ({ open: true, record: null, session: current.session + 1 }))
@@ -114,7 +118,7 @@ export function ProductReferencePage<TRecord extends ProductReferenceRecord, TPa
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow={config.eyebrow ?? "Master Barang"} title={config.page.title} description={config.page.description} actions={createButton} />
+      <PageHeader eyebrow={config.eyebrow ?? "Master Inventory"} title={config.page.title} description={config.page.description} actions={createButton} />
 
       <section aria-label={`Daftar ${label}`} className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
         {/* Container queries: the space depends on the sidebar, not just the viewport. */}
@@ -169,6 +173,29 @@ export function ProductReferencePage<TRecord extends ProductReferenceRecord, TPa
               })}
             </div>
           </div>
+
+          {typeField && (
+            <div role="group" aria-label={`Filter ${typeField.label.toLowerCase()}`} className="grid w-full grid-cols-2 gap-1 rounded-xl bg-stone-100 p-1 @xl/toolbar:inline-grid @xl/toolbar:w-auto @xl/toolbar:auto-cols-max @xl/toolbar:grid-flow-col @xl/toolbar:grid-cols-none">
+              {[{ value: null, label: "Semua jenis" }, ...typeField.options].map((option) => {
+                const isSelected = typeFilter === option.value
+
+                return (
+                  <button
+                    key={option.label}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => updateParams({ type: option.value })}
+                    className={cn(
+                      "h-8 rounded-lg px-3 text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      isSelected ? "bg-card text-foreground shadow-sm" : "text-stone-500 hover:text-foreground",
+                    )}
+                  >
+                    {option.label}
+                  </button>
+                )
+              })}
+            </div>
+          )}
 
           <div className="flex flex-col gap-3 @xl/toolbar:flex-row @xl/toolbar:items-center @xl/toolbar:justify-between">
             <div className="flex min-h-9 items-center justify-between gap-3 @xl/toolbar:justify-start">
@@ -261,6 +288,7 @@ export function ProductReferencePage<TRecord extends ProductReferenceRecord, TPa
                 codeLabel={codeField.label}
                 getCode={codeField.getValue}
                 usageColumn={usageOf(config).column}
+                typeColumn={typeField ? { label: typeField.label, render: typeField.renderBadge } : undefined}
                 firstRowNumber={(meta.current_page - 1) * meta.per_page + 1}
                 canUpdate={canUpdate}
                 canDelete={canDelete}

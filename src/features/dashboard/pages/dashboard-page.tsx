@@ -1,14 +1,13 @@
-import { useCallback } from "react"
-import { BriefcaseBusiness, ShieldCheck, UserCog, Users, type LucideIcon } from "lucide-react"
+import { useCallback, useState } from "react"
+import { BriefcaseBusiness, CalendarDays, ShieldCheck, UserCog, Users, type LucideIcon } from "lucide-react"
 
 import { PosLaunchCard } from "@/features/dashboard/components/pos-launch-card"
 import { FinanceOverview } from "@/features/finance/components/finance-overview"
-import { QuickAccess } from "@/features/dashboard/components/quick-access"
 import { RecentActivity } from "@/features/dashboard/components/recent-activity"
 import { StatCard, type StatCardState } from "@/features/dashboard/components/stat-card"
-import { WelcomeSection } from "@/features/dashboard/components/welcome-section"
 import { useAuth } from "@/features/auth/hooks/use-auth"
 import { useApiResource } from "@/hooks/use-api-resource"
+import { todayAsCalendarDate } from "@/lib/format"
 import { masterDataService, type MasterDataResource } from "@/services/master-data.service"
 
 interface StatisticDefinition {
@@ -43,17 +42,34 @@ function DashboardStatistic({ statistic }: { statistic: StatisticDefinition }) {
   return <StatCard icon={statistic.icon} title={statistic.title} description={statistic.description} state={state} />
 }
 
+const todayFormatter = new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+
+/** Today's date, top right of the dashboard. */
+function TodayDate() {
+  const [now] = useState(() => new Date())
+
+  return (
+    <p className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-sm font-medium text-muted-foreground">
+      <CalendarDays className="size-4 text-brand" aria-hidden="true" />
+      <time dateTime={todayAsCalendarDate()}>{todayFormatter.format(now)}</time>
+    </p>
+  )
+}
+
+/**
+ * Dashboard: the date, the master data totals, the POS launcher, the finance overview and the
+ * recent activity. Every section is shown only with its permission.
+ */
 export default function DashboardPage() {
   const { can } = useAuth()
   const visibleStatistics = statistics.filter((statistic) => can(statistic.permission))
 
   return (
     <div className="space-y-6">
-      <WelcomeSection />
-
-      {can("pos.view") && <PosLaunchCard />}
-
-      <FinanceOverview variant="dashboard" />
+      <div className="flex justify-end">
+        <h1 className="sr-only">Dashboard</h1>
+        <TodayDate />
+      </div>
 
       {visibleStatistics.length > 0 && (
         <section aria-labelledby="statistics-title">
@@ -68,14 +84,11 @@ export default function DashboardPage() {
         </section>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-5">
-        <div className="lg:col-span-3">
-          <QuickAccess />
-        </div>
-        <div className="lg:col-span-2">
-          <RecentActivity />
-        </div>
-      </div>
+      {can("pos.view") && <PosLaunchCard />}
+
+      <FinanceOverview variant="dashboard" />
+
+      <RecentActivity />
     </div>
   )
 }

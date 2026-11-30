@@ -83,7 +83,7 @@ export default function ProductEditPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Master Barang"
+        eyebrow="Master Inventory"
         title="Edit Barang"
         description={
           <span className="flex flex-wrap items-center gap-2">

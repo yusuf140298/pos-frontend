@@ -1,4 +1,5 @@
 import type { LucideIcon } from "lucide-react"
+import type { ReactNode } from "react"
 
 import type { ProductReferenceService } from "@/services/product-reference.service"
 
@@ -16,8 +17,22 @@ export interface ProductReferenceRecord {
 export interface ProductReferenceFormValues {
   name: string
   code: string
+  /** Value of the optional type field ("" when the page has none). */
+  type: string
   description: string
   is_active: boolean
+}
+
+/** An optional choice per record (e.g. the inventory type of a category): form field, list filter and column. */
+export interface ReferenceTypeField<TRecord> {
+  label: string
+  hint: string
+  options: Array<{ value: string; label: string; description: string }>
+  defaultValue: string
+  getValue: (record: TRecord) => string
+  /** API key of the list filter and of its 422 error. */
+  key: string
+  renderBadge: (record: TRecord) => ReactNode
 }
 
 /** Every payload can switch the record on or off (used to deactivate instead of delete). */
@@ -73,10 +88,12 @@ export interface ProductReferenceConfig<TRecord extends ProductReferenceRecord, 
   /** Example values for the first-run empty state. */
   emptyExamples: string
   toPayload: (values: ProductReferenceFormValues) => TPayload
-  /** Small label above the page title. Defaults to "Master Barang". */
+  /** Small label above the page title. Defaults to "Master Inventory". */
   eyebrow?: string
   /** What uses these records. Defaults to products. */
   usage?: ReferenceUsage<TRecord>
+  /** Optional type choice (categories: inventory type). */
+  typeField?: ReferenceTypeField<TRecord>
 }
 
 export function usageOf<TRecord extends ProductReferenceRecord, TPayload extends ProductReferencePayload>(

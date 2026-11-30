@@ -79,15 +79,15 @@ const adminRoutes: RouteObject[] = [
   },
   {
     path: "/products",
-    handle: { title: "Data Barang", section: "Master Barang", permission: "products.view" } satisfies RouteHandle,
+    handle: { title: "Data Inventory", section: "Master Inventory", permission: "products.view" } satisfies RouteHandle,
     lazy: lazyPage(() => import("@/features/products/pages/products-page")),
   },
   {
     path: "/products/create",
     handle: {
       title: "Tambah Barang",
-      section: "Master Barang",
-      parent: { title: "Data Barang", href: "/products" },
+      section: "Master Inventory",
+      parent: { title: "Data Inventory", href: "/products" },
       permission: "products.create",
     } satisfies RouteHandle,
     lazy: lazyPage(() => import("@/features/products/pages/product-create-page")),
@@ -96,8 +96,8 @@ const adminRoutes: RouteObject[] = [
     path: "/products/:productId/edit",
     handle: {
       title: "Edit Barang",
-      section: "Master Barang",
-      parent: { title: "Data Barang", href: "/products" },
+      section: "Master Inventory",
+      parent: { title: "Data Inventory", href: "/products" },
       permission: "products.update",
     } satisfies RouteHandle,
     lazy: lazyPage(() => import("@/features/products/pages/product-edit-page")),
@@ -223,6 +223,26 @@ const adminRoutes: RouteObject[] = [
     lazy: lazyPage(() => import("@/features/menu-costing/pages/menu-profitability-page")),
   },
   {
+    path: "/inventory-assets",
+    handle: { title: "Aset Inventaris", section: "Inventori", permission: "inventory_assets.view" } satisfies RouteHandle,
+    lazy: lazyPage(() => import("@/features/inventory-assets/pages/assets-page")),
+  },
+  {
+    path: "/inventory-assets/create",
+    handle: { title: "Daftarkan Aset", section: "Inventori", parent: { title: "Aset Inventaris", href: "/inventory-assets" }, permission: "inventory_assets.create" } satisfies RouteHandle,
+    lazy: lazyPage(() => import("@/features/inventory-assets/pages/asset-create-page")),
+  },
+  {
+    path: "/inventory-assets/:assetId",
+    handle: { title: "Detail Aset", section: "Inventori", parent: { title: "Aset Inventaris", href: "/inventory-assets" }, permission: "inventory_assets.view" } satisfies RouteHandle,
+    lazy: lazyPage(() => import("@/features/inventory-assets/pages/asset-detail-page")),
+  },
+  {
+    path: "/inventory-assets/:assetId/edit",
+    handle: { title: "Edit Aset", section: "Inventori", parent: { title: "Aset Inventaris", href: "/inventory-assets" }, permission: "inventory_assets.update" } satisfies RouteHandle,
+    lazy: lazyPage(() => import("@/features/inventory-assets/pages/asset-edit-page")),
+  },
+  {
     path: "/ingredient-consumption",
     handle: { title: "Konsumsi Bahan", section: "Inventori", permission: "inventory_consumption.view" } satisfies RouteHandle,
     lazy: lazyPage(() => import("@/features/menu-costing/pages/ingredient-consumption-page")),
@@ -284,12 +304,12 @@ const adminRoutes: RouteObject[] = [
   },
   {
     path: "/categories",
-    handle: { title: "Kategori Barang", section: "Master Barang", permission: "categories.view" } satisfies RouteHandle,
+    handle: { title: "Kategori Inventory", section: "Master Inventory", permission: "categories.view" } satisfies RouteHandle,
     lazy: lazyPage(() => import("@/features/categories/pages/categories-page")),
   },
   {
     path: "/units",
-    handle: { title: "Satuan Barang", section: "Master Barang", permission: "units.view" } satisfies RouteHandle,
+    handle: { title: "Satuan Barang", section: "Master Inventory", permission: "units.view" } satisfies RouteHandle,
     lazy: lazyPage(() => import("@/features/units/pages/units-page")),
   },
   {

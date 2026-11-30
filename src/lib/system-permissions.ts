@@ -20,6 +20,7 @@ const SYSTEM_PERMISSIONS: Record<string, readonly string[]> = {
   stock_adjustments: ["view", "create"],
   stock_card: ["view"],
   inventory_reports: ["view", "export"],
+  inventory_assets: ["view", "create", "update", "delete", "dispose"],
   table_areas: ["view", "create", "update", "delete"],
   tables: ["view", "create", "update", "delete"],
   menu_categories: ["view", "create", "update", "delete"],

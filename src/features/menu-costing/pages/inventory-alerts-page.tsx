@@ -5,12 +5,14 @@ import { Link } from "react-router-dom"
 import { PageHeader } from "@/components/shared/page-header"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useAuth } from "@/features/auth/hooks/use-auth"
-import { RecipeHealthCards } from "@/features/menu-costing/components/menu-performance"
+import { IncreasingCostCard, RecipeHealthCards } from "@/features/menu-costing/components/menu-performance"
+import { currentMonth } from "@/features/menu-costing/lib/report-period"
 import { describeRecipeError, formatPercent, formatRecipeQuantity } from "@/features/recipes/lib/recipe-labels"
 import { useApiResource } from "@/hooks/use-api-resource"
 import { formatRupiah } from "@/lib/currency"
 import { inventoryReportService } from "@/services/inventory-report.service"
 import { menuCostingService } from "@/services/menu-costing.service"
+import { productService } from "@/services/product.service"
 import type { StockReportFilters, StockStatus } from "@/types/inventory-report"
 
 const LIMIT = 8
@@ -41,6 +43,7 @@ export default function InventoryAlertsPage() {
   const canStock = can("inventory_reports.view")
   const canCosts = can("financial_ingredient_cost.view")
   const canMenuCost = can("financial_menu_cost.view")
+  const canProducts = can("products.view")
 
   return (
     <div className="space-y-6">
@@ -48,12 +51,13 @@ export default function InventoryAlertsPage() {
 
       <div className="grid gap-4 md:grid-cols-2">
         {canStock && <StockAlert status="OUT_OF_STOCK" title="Stok habis" />}
-        {canStock && <StockAlert status="LOW_STOCK" title="Stok menipis" />}
+        {canProducts ? <MinimumStockAlert /> : canStock && <StockAlert status="LOW_STOCK" title="Stok menipis" />}
         {canCosts && <CostIncreaseAlert />}
+        {canMenuCost && <IncreasingCostCard periodKey={JSON.stringify({ month: currentMonth() })} />}
         {canMenuCost && <RecipeHealthCards />}
       </div>
 
-      {!canStock && !canCosts && !canMenuCost && <p className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">Akun Anda tidak memiliki izin untuk melihat peringatan apa pun di halaman ini.</p>}
+      {!canStock && !canCosts && !canMenuCost && !canProducts && <p className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">Akun Anda tidak memiliki izin untuk melihat peringatan apa pun di halaman ini.</p>}
     </div>
   )
 }
@@ -148,6 +152,56 @@ function CostIncreaseAlert() {
               </span>
             </li>
           ))}
+        </ul>
+      )}
+    </AlertCard>
+  )
+}
+
+const loadMinimumStock = (signal: AbortSignal) =>
+  productService.list(
+    { search: "", inventory_type: "RAW_MATERIAL", low_stock: true, category_id: null, unit_id: null, is_active: true, min_price: null, max_price: null, sort_by: "stock", sort_direction: "asc", page: 1, per_page: LIMIT },
+    signal,
+  )
+
+/** Raw materials at or below their own minimum stock (GET /master/inventory?low_stock=1). */
+function MinimumStockAlert() {
+  const { status, data, error } = useApiResource(loadMinimumStock)
+
+  return (
+    <AlertCard
+      title="Stok di bawah minimum"
+      icon={TriangleAlert}
+      count={data?.meta.total}
+      footer={
+        <Link to="/products?type=RAW_MATERIAL&low_stock=1" className="font-medium text-brand-dark hover:underline">
+          Lihat di Data Inventory
+        </Link>
+      }
+    >
+      {status === "loading" ? (
+        <Skeleton className="h-28 rounded-xl" />
+      ) : !data ? (
+        <p className="text-sm text-red-700">{describeRecipeError(error, "Data barang tidak dapat dimuat.")}</p>
+      ) : data.items.length === 0 ? (
+        <p className="text-sm text-emerald-700">Tidak ada bahan baku di bawah stok minimumnya. Atur stok minimum di Data Inventory.</p>
+      ) : (
+        <ul className="space-y-1.5 text-sm">
+          {data.items.map((product) => (
+            <li key={product.id} className="flex items-center justify-between gap-3">
+              <span className="min-w-0 truncate">
+                {product.name} <span className="font-mono text-xs text-muted-foreground">{product.code}</span>
+              </span>
+              <span className="shrink-0 tabular-nums">
+                <span className="font-semibold text-amber-700">{formatRecipeQuantity(product.stock)}</span>
+                <span className="text-xs text-muted-foreground">
+                  {" "}
+                  / min. {formatRecipeQuantity(product.minimum_stock)} {product.unit?.abbreviation}
+                </span>
+              </span>
+            </li>
+          ))}
+          {data.meta.total > data.items.length && <li className="text-xs text-muted-foreground">+{data.meta.total - data.items.length} barang lainnya</li>}
         </ul>
       )}
     </AlertCard>

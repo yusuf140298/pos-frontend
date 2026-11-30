@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from "react"
+import { useCallback, useId, useMemo, useState } from "react"
 import { BookOpenCheck, Calculator, CircleAlert, Plus, Scale } from "lucide-react"
 import { Link } from "react-router-dom"
 
@@ -12,6 +12,7 @@ import { useMenuCategoryOptions } from "@/features/menu-costing/hooks/use-menu-c
 import { ListBody, ResultSummary, SearchBox, SegmentFilter, ToolbarSelect } from "@/features/menus/components/menu-list-ui"
 import { CostStatusPill, MoneyOrMissing } from "@/features/recipes/components/recipe-ui"
 import { costStatuses, formatPercent, translateRecipeMessage } from "@/features/recipes/lib/recipe-labels"
+import { useApiResource } from "@/hooks/use-api-resource"
 import { useListUrlState } from "@/hooks/use-list-url-state"
 import { usePaginatedResource } from "@/hooks/use-paginated-resource"
 import { formatRupiah } from "@/lib/currency"
@@ -62,10 +63,22 @@ export default function MenuCostsPage() {
   const status = statusParameter && statusParameter in costStatuses ? (statusParameter as MenuCostStatus) : null
   const [sort, setSort] = useState<{ key: SortKey; direction: "asc" | "desc" }>({ key: "menu_name", direction: "asc" })
 
-  const report = usePaginatedResource(menuCostingService.menuCost, { search, menu_category_id: menuCategoryId, page: 1, per_page: ROWS_PER_REQUEST })
+  // The status filter runs on the server (cost_status), so it covers every menu, not just one page.
+  const report = usePaginatedResource(menuCostingService.menuCost, { search, menu_category_id: menuCategoryId, cost_status: status, page: 1, per_page: ROWS_PER_REQUEST })
   const allRows = useMemo(() => report.data?.items ?? [], [report.data])
-  const rows = useMemo(() => sortRows(status ? allRows.filter((row) => row.cost_status === status) : allRows, sort.key, sort.direction), [allRows, status, sort])
-  const count = (value: MenuCostStatus) => allRows.filter((row) => row.cost_status === value).length
+  const rows = useMemo(() => sortRows(allRows, sort.key, sort.direction), [allRows, sort])
+
+  // Count per status: meta.total of a one-row request per status (the costs of one menu only).
+  const countKey = JSON.stringify({ search, menu_category_id: menuCategoryId })
+  const loadCounts = useCallback(async (signal: AbortSignal) => {
+    const base = JSON.parse(countKey) as { search: string; menu_category_id: number | null }
+    const statuses: MenuCostStatus[] = ["COSTED", "INCOMPLETE_COST", "MISSING_RECIPE"]
+    const totals = await Promise.all(statuses.map((value) => menuCostingService.menuCost({ ...base, cost_status: value, page: 1, per_page: 1 }, signal)))
+
+    return Object.fromEntries(statuses.map((value, index) => [value, totals[index].meta.total])) as Record<MenuCostStatus, number>
+  }, [countKey])
+  const counts = useApiResource(loadCounts)
+  const count = (value: MenuCostStatus) => counts.data?.[value] ?? 0
 
   const hasFilters = search !== "" || menuCategoryId !== null || status !== null
   const resetFilters = () => {
@@ -95,9 +108,9 @@ export default function MenuCostsPage() {
         }
       />
 
-      {report.status === "success" && (
+      {counts.data && (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <SummaryTile label="Menu aktif" value={total ?? 0} hint={report.data?.asOf ? `Per ${formatCalendarDate(report.data.asOf)}` : undefined} />
+          <SummaryTile label="Menu aktif" value={count("COSTED") + count("INCOMPLETE_COST") + count("MISSING_RECIPE")} hint={report.data?.asOf ? `Per ${formatCalendarDate(report.data.asOf)}` : undefined} />
           <SummaryTile label="Biaya lengkap" value={count("COSTED")} tone="brand" />
           <SummaryTile label="Biaya belum lengkap" value={count("INCOMPLETE_COST")} hint="Ada bahan tanpa harga modal / konversi" tone={count("INCOMPLETE_COST") > 0 ? "warning" : undefined} />
           <SummaryTile label="Belum ada resep" value={count("MISSING_RECIPE")} hint="HPP penjualannya tidak tercatat" tone={count("MISSING_RECIPE") > 0 ? "negative" : undefined} />
@@ -120,11 +133,11 @@ export default function MenuCostsPage() {
               ))}
             </ToolbarSelect>
           </div>
-          <ResultSummary total={status ? rows.length : total} noun="menu" hasFilters={hasFilters} onReset={resetFilters} />
+          <ResultSummary total={total} noun="menu" hasFilters={hasFilters} onReset={resetFilters} />
           {total !== undefined && total > ROWS_PER_REQUEST && (
             <p className="flex gap-2 text-xs text-amber-800">
               <CircleAlert className="size-3.5 shrink-0" aria-hidden="true" />
-              Menampilkan {ROWS_PER_REQUEST} menu pertama. Persempit dengan pencarian atau kategori agar urutan dan filter status mencakup semua menu.
+              Menampilkan {ROWS_PER_REQUEST} menu pertama (urut nama). Pengurutan kolom hanya berlaku untuk menu yang tampil; persempit dengan pencarian, kategori, atau status.
             </p>
           )}
         </div>

@@ -32,9 +32,60 @@ export interface StockReportItem {
   unit?: { id: number; name: string; abbreviation: string }
   stock: number
   price: number
+  /** Stock x master price. */
   inventory_value: number
+  /** Per-item low stock level (base unit). */
+  minimum_stock?: number | null
+  average_cost?: number | null
+  last_purchase_cost?: number | null
+  /** Stock x moving average cost (the accounting value). */
+  valuation_value?: number
   stock_status: StockStatus
   is_active: boolean
+}
+
+/** ValuationReportResource: COSTED, MISSING_COST (stock without an average cost yet) or NO_STOCK. */
+export type ValuationCostStatus = "COSTED" | "MISSING_COST" | "NO_STOCK"
+
+export interface ValuationItem {
+  id: number
+  code: string
+  name: string
+  category?: { id: number; name: string }
+  unit?: { id: number; name: string; abbreviation: string }
+  stock: number
+  average_cost: number | null
+  last_purchase_cost: number | null
+  valuation_value: number
+  cost_status: ValuationCostStatus
+  is_active: boolean
+}
+
+/** meta.summary of GET /inventory/reports/valuation: all raw materials, the list filters do not apply. */
+export interface ValuationSummary {
+  valuation_method: string
+  as_of: string
+  item_count: number
+  stock_qty: number
+  valuation_value: number
+  uncosted_items: number
+  negative_stock_items: number
+  general_ledger: { account: string; balance: number; difference: number; is_reconciled: boolean }
+}
+
+export type ValuationSortBy = "code" | "name" | "stock" | "average_cost" | "valuation_value"
+
+export interface ValuationFilters {
+  search: string
+  category_id: number | null
+  is_active: boolean | null
+  cost_status: ValuationCostStatus | null
+  sort_by: ValuationSortBy
+  sort_direction: "asc" | "desc"
+}
+
+export interface ValuationPage extends PaginatedResult<ValuationItem> {
+  summary: ValuationSummary
 }
 
 /** One stock-in line (StockInReportResource). */
@@ -84,7 +135,7 @@ export interface ReportPage<TItem, TTotals> extends PaginatedResult<TItem> {
   totals: TTotals
 }
 
-export interface StockReportPage extends ReportPage<StockReportItem, { stock: number; inventory_value: number }> {
+export interface StockReportPage extends ReportPage<StockReportItem, { stock: number; inventory_value: number; valuation_value?: number }> {
   /** Threshold the server applied: the request's, else INVENTORY_LOW_STOCK_THRESHOLD, else null. */
   lowStockThreshold: number | null
 }
