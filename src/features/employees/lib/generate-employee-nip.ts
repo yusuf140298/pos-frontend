@@ -14,6 +14,17 @@ export function formatEmployeeNip(joinDate: string, sequence: number): string {
   return `${employeeNipPrefix(joinDate)}${String(sequence).padStart(SEQUENCE_DIGITS, "0")}`
 }
 
+/** Running number of a NIP with this exact prefix ("EMP-2026-02-14-012" → 12), else null. */
+export function sequenceOf(nip: string, prefix: string): number | null {
+  if (!nip.toUpperCase().startsWith(prefix.toUpperCase())) {
+    return null
+  }
+
+  const rest = nip.slice(prefix.length)
+
+  return /^[0-9]+$/.test(rest) ? Number(rest) : null
+}
+
 export interface GeneratedEmployeeNip {
   nip: string
   sequence: number
@@ -29,7 +40,6 @@ export interface GeneratedEmployeeNip {
  */
 export async function generateEmployeeNip(joinDate: string, signal?: AbortSignal, startAfter = 0): Promise<GeneratedEmployeeNip> {
   const prefix = employeeNipPrefix(joinDate)
-  const pattern = new RegExp(`^${prefix.replace(/[-]/g, "\\-")}(\\d+)$`, "i")
   let highest = startAfter
   let page = 1
   let lastPage = 1
@@ -38,10 +48,10 @@ export async function generateEmployeeNip(joinDate: string, signal?: AbortSignal
     const { items, meta } = await employeeService.list({ search: prefix, status: null, position_id: null, job_title_id: null, sort_direction: "desc", page, per_page: PAGE_SIZE }, signal)
 
     for (const employee of items) {
-      const match = pattern.exec(employee.nip)
+      const sequence = sequenceOf(employee.nip, prefix)
 
-      if (match) {
-        highest = Math.max(highest, Number(match[1]))
+      if (sequence !== null) {
+        highest = Math.max(highest, sequence)
       }
     }
 
