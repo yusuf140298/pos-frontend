@@ -1,6 +1,6 @@
-import { useRef, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { CircleAlert, Info, Loader2, RefreshCw, Save, TriangleAlert, UserCheck } from "lucide-react"
+import { CircleAlert, Info, Loader2, PencilLine, RefreshCw, Save, Sparkles, TriangleAlert, UserCheck } from "lucide-react"
 import { useForm, useWatch, type ControllerRenderProps } from "react-hook-form"
 import { Link } from "react-router-dom"
 import { toast } from "sonner"
@@ -14,6 +14,7 @@ import { Separator } from "@/components/ui/separator"
 import { Textarea } from "@/components/ui/textarea"
 import { EmployeePhotoField } from "@/features/employees/components/employee-photo-field"
 import { employeeStatuses } from "@/features/employees/config/employee-status"
+import { useAutoEmployeeNip } from "@/features/employees/hooks/use-auto-employee-nip"
 import { useReferenceOptions, type ReferenceOptions } from "@/features/employees/hooks/use-reference-options"
 import { describeEmployeeError, translateEmployeeFieldError } from "@/features/employees/lib/employee-errors"
 import {
@@ -64,7 +65,18 @@ export function EmployeeForm({ employee, cancelHref, onSaved }: EmployeeFormProp
   const hasChanges = isDirty || photo.hasChanges
   const { blocker, allowNextNavigation } = useUnsavedChangesGuard(hasChanges && !isSubmitting)
 
-  const [fullName, address, status] = useWatch({ control: form.control, name: ["full_name", "address", "status"] })
+  const [fullName, address, status, joinDate] = useWatch({ control: form.control, name: ["full_name", "address", "status", "join_date"] })
+
+  /** New employees get "EMP-<join date>-<number>" automatically; existing NIPs are never rewritten. */
+  const [isAutoNip, setIsAutoNip] = useState(mode === "create")
+  const autoNip = useAutoEmployeeNip(joinDate, isAutoNip)
+
+  // Mirror the suggestion into the form (empty while it is being generated).
+  useEffect(() => {
+    if (isAutoNip) {
+      form.setValue("nip", autoNip.nip ?? "", { shouldDirty: true, shouldValidate: autoNip.nip !== null })
+    }
+  }, [isAutoNip, autoNip.nip, form])
 
   const loseLoginAccess = Boolean(employee?.account) && employee?.status === "active" && status !== "active"
 
@@ -102,6 +114,12 @@ export function EmployeeForm({ employee, cancelHref, onSaved }: EmployeeFormProp
             form.setError(field, { type: "server", message: translateEmployeeFieldError(field, message) }, { shouldFocus: isFirstError })
             isFirstError = false
           }
+        }
+
+        // Someone took the suggested NIP meanwhile: generate the next number and ask to save again.
+        if (isAutoNip && /already been taken/i.test(error.errors.nip?.[0] ?? "")) {
+          form.setError("nip", { type: "server", message: "NIP ini baru saja dipakai karyawan lain. NIP baru sudah dibuat, silakan simpan lagi." })
+          autoNip.regenerate(autoNip.sequence ?? undefined)
         }
 
         const photoMessage = error.errors.photo?.[0] ?? error.errors.remove_photo?.[0]
@@ -181,24 +199,64 @@ export function EmployeeForm({ employee, cancelHref, onSaved }: EmployeeFormProp
                 <FormField
                   control={form.control}
                   name="nip"
-                  render={({ field }) => (
+                  render={({ field, fieldState }) => (
                     <FormItem>
-                      <FormLabel>
-                        NIP <RequiredMark />
-                      </FormLabel>
-                      <FormControl>
-                        <Input
-                          {...field}
-                          autoComplete="off"
-                          spellCheck={false}
-                          placeholder="Contoh: EMP-0001"
-                          maxLength={50}
-                          disabled={isSubmitting}
-                          className={cn(inputClassName, "font-mono")}
-                        />
-                      </FormControl>
-                      <FormDescription>Huruf, angka, titik, tanda hubung, atau garis miring.</FormDescription>
-                      <FormMessage />
+                      <div className="flex items-center justify-between gap-3">
+                        <FormLabel>
+                          NIP <RequiredMark />
+                        </FormLabel>
+                        {mode === "create" && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              form.clearErrors("nip")
+                              setIsAutoNip((current) => !current)
+                            }}
+                            disabled={isSubmitting}
+                            className="inline-flex items-center gap-1 rounded-md text-xs font-medium text-brand-dark underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                          >
+                            {isAutoNip ? <PencilLine className="size-3.5" aria-hidden="true" /> : <Sparkles className="size-3.5" aria-hidden="true" />}
+                            {isAutoNip ? "Isi manual" : "Buat otomatis"}
+                          </button>
+                        )}
+                      </div>
+                      <div className="relative">
+                        <FormControl>
+                          <Input
+                            {...field}
+                            readOnly={isAutoNip}
+                            autoComplete="off"
+                            spellCheck={false}
+                            placeholder={isAutoNip ? "Membuat NIP…" : "Contoh: EMP-2026-02-14-001"}
+                            maxLength={50}
+                            disabled={isSubmitting}
+                            className={cn(inputClassName, "font-mono", isAutoNip && "cursor-default bg-stone-50 pr-10")}
+                          />
+                        </FormControl>
+                        {isAutoNip && autoNip.status === "loading" && (
+                          <Loader2 aria-hidden="true" className="absolute top-1/2 right-3.5 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+                        )}
+                        {isAutoNip && autoNip.status === "ready" && (
+                          <Sparkles aria-hidden="true" className="absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-brand animate-in fade-in-0 zoom-in-50 duration-200" />
+                        )}
+                      </div>
+                      <FormDescription aria-live="polite">
+                        {!isAutoNip ? (
+                          "Huruf, angka, titik, tanda hubung, atau garis miring."
+                        ) : autoNip.status === "error" ? (
+                          <span className="text-red-700">
+                            {autoNip.error ?? "NIP gagal dibuat."}{" "}
+                            <button type="button" onClick={() => autoNip.regenerate()} className="font-medium text-brand-dark underline-offset-4 hover:underline">
+                              Coba lagi
+                            </button>
+                          </span>
+                        ) : autoNip.status === "ready" ? (
+                          <>Otomatis dari tanggal bergabung, karyawan ke-{autoNip.sequence} pada tanggal itu.</>
+                        ) : (
+                          "Format EMP-tahun-bulan-tanggal-nomor, dari tanggal bergabung."
+                        )}
+                      </FormDescription>
+                      {(!isAutoNip || fieldState.error?.type === "server") && <FormMessage />}
                     </FormItem>
                   )}
                 />
@@ -431,7 +489,7 @@ export function EmployeeForm({ employee, cancelHref, onSaved }: EmployeeFormProp
               </Button>
               <Button
                 type="submit"
-                disabled={isSubmitting || (mode === "edit" && !hasChanges)}
+                disabled={isSubmitting || (mode === "edit" && !hasChanges) || (isAutoNip && autoNip.status === "loading")}
                 className="h-11 flex-1 gap-2 rounded-xl px-5 font-semibold shadow-brand disabled:shadow-none @xl/employee:flex-none"
               >
                 {isSubmitting ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Save className="size-4" aria-hidden="true" />}
