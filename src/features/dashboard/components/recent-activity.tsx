@@ -6,7 +6,7 @@ export function RecentActivity() {
   return (
     <section
       aria-labelledby="recent-activity-title"
-      className="flex h-full flex-col rounded-2xl border border-border bg-card p-5 sm:p-6"
+      className="flex flex-col rounded-2xl border border-border bg-card p-5 sm:p-6"
     >
       <div>
         <h2 id="recent-activity-title" className="text-base font-semibold text-foreground">
@@ -19,7 +19,7 @@ export function RecentActivity() {
         icon={History}
         title="Belum ada aktivitas"
         description="Riwayat aktivitas akan tampil di sini setelah modul log aktivitas terhubung ke API."
-        className="flex-1 py-10"
+        className="py-8"
       />
     </section>
   )
