@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/shared/page-header"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { GeneralLedger } from "@/features/finance/components/general-ledger"
 import { describeFinanceError, subtypeLabels } from "@/features/finance/lib/finance-labels"
 import { useApiResource } from "@/hooks/use-api-resource"
 import { formatCalendarDate } from "@/lib/format"
@@ -19,6 +20,7 @@ const tabs = [
   { value: "balance-sheet", label: "Neraca" },
   { value: "cash-flow", label: "Arus kas" },
   { value: "trial-balance", label: "Neraca saldo" },
+  { value: "general-ledger", label: "Buku besar" },
 ] as const
 
 type Tab = (typeof tabs)[number]["value"]
@@ -116,6 +118,9 @@ export default function FinanceReportsPage() {
         </TabsContent>
         <TabsContent value="trial-balance">
           <ReportLoader load={financeRecordsService.reports.trialBalance} period={period} render={(report) => <TrialBalance report={report} />} />
+        </TabsContent>
+        <TabsContent value="general-ledger">
+          <GeneralLedger period={period} accountId={Number(searchParams.get("account")) || null} onAccountChange={(accountId) => setParams({ account: accountId ? String(accountId) : null })} />
         </TabsContent>
       </Tabs>
     </div>

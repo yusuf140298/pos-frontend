@@ -19,6 +19,10 @@ import type {
   StockReportItem,
   StockReportPage,
   TransactionReportFilters,
+  ValuationFilters,
+  ValuationItem,
+  ValuationPage,
+  ValuationSummary,
 } from "@/types/inventory-report"
 
 const REPORTS_ENDPOINT = "/v1/inventory/reports"
@@ -136,6 +140,27 @@ export const inventoryReportService = {
     const threshold = rawMeta.low_stock_threshold
 
     return { items, meta, totals, lowStockThreshold: threshold === null || threshold === undefined ? null : Number(threshold) }
+  },
+
+  /** Raw materials at moving weighted average, reconciled with the inventory account (POSTED journals). */
+  async valuation(params: ValuationFilters & ReportPagination, signal?: AbortSignal): Promise<ValuationPage> {
+    const search = params.search.trim()
+    const response = await api.get<ApiPaginatedResponse<ValuationItem> & { meta: PaginationMeta & { summary: ValuationSummary } }>(`${REPORTS_ENDPOINT}/valuation`, {
+      ...requestOptions,
+      signal,
+      params: compact({
+        page: params.page,
+        per_page: params.per_page,
+        sort_by: params.sort_by,
+        sort_direction: params.sort_direction,
+        search: search === "" ? null : search,
+        category_id: params.category_id,
+        is_active: params.is_active === null ? null : params.is_active ? 1 : 0,
+        cost_status: params.cost_status,
+      }),
+    })
+
+    return { items: response.data.data, meta: response.data.meta, summary: response.data.meta.summary }
   },
 
   async stockIn(params: TransactionReportFilters & ReportPagination, signal?: AbortSignal): Promise<StockInReportPage> {

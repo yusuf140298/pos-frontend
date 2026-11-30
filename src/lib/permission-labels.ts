@@ -17,6 +17,7 @@ const moduleLabels: Record<string, string> = {
   stock_adjustments: "Penyesuaian Stok",
   stock_card: "Kartu Stok",
   inventory_reports: "Laporan Inventori",
+  inventory_assets: "Aset Inventaris",
   table_areas: "Area Meja",
   tables: "Meja",
   menu_categories: "Kategori Menu",
@@ -60,10 +61,11 @@ const actionLabels: Record<string, string> = {
   activate: "Aktifkan / nonaktifkan",
   calculate: "Simulasi",
   view_cost: "Lihat biaya",
+  dispose: "Hapuskan (dispose)",
 }
 
 /** Display order of actions inside a module. */
-const actionOrder = ["view", "create", "update", "delete", "assign_role", "print", "export", "manage_option_groups", "manage", "report", "post", "reverse", "activate", "calculate", "view_cost"]
+const actionOrder = ["view", "create", "update", "delete", "assign_role", "print", "export", "manage_option_groups", "manage", "report", "post", "reverse", "activate", "calculate", "view_cost", "dispose"]
 
 export interface PermissionGroup {
   module: string

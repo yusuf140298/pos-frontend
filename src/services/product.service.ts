@@ -25,6 +25,8 @@ export const productService = {
         sort_by: params.sort_by,
         sort_direction: params.sort_direction,
         ...(search !== "" && { search }),
+        ...(params.inventory_type && { inventory_type: params.inventory_type }),
+        ...(params.low_stock && { low_stock: 1 }),
         ...(params.category_id && { category_id: params.category_id }),
         ...(params.unit_id && { unit_id: params.unit_id }),
         ...(params.is_active !== null && { is_active: params.is_active ? 1 : 0 }),

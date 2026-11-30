@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import { Pencil, Trash2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -19,6 +20,8 @@ interface ProductReferenceTableProps<TRecord extends ProductReferenceRecord> {
   getCode: (record: TRecord) => string
   /** Optional count of using records, e.g. the number of tables in an area. */
   usageColumn?: { label: string; getValue: (record: TRecord) => number | undefined }
+  /** Optional type badge column (e.g. the inventory type of a category). */
+  typeColumn?: { label: string; render: (record: TRecord) => ReactNode }
   firstRowNumber: number
   canUpdate: boolean
   canDelete: boolean
@@ -36,6 +39,7 @@ export function ProductReferenceTable<TRecord extends ProductReferenceRecord>({
   codeLabel,
   getCode,
   usageColumn,
+  typeColumn,
   firstRowNumber,
   canUpdate,
   canDelete,
@@ -53,6 +57,7 @@ export function ProductReferenceTable<TRecord extends ProductReferenceRecord>({
             <TableHead className={cn(headClassName, "w-14 pl-5")}>No.</TableHead>
             <TableHead className={headClassName}>Nama</TableHead>
             <TableHead className={cn(headClassName, "w-36")}>{codeLabel}</TableHead>
+            {typeColumn && <TableHead className={cn(headClassName, "w-44")}>{typeColumn.label}</TableHead>}
             {usageColumn && <TableHead className={cn(headClassName, "w-28 text-right")}>{usageColumn.label}</TableHead>}
             <TableHead className={cn(headClassName, "w-32")}>Status</TableHead>
             <TableHead className={cn(headClassName, "hidden w-40 lg:table-cell")}>Diperbarui</TableHead>
@@ -79,6 +84,7 @@ export function ProductReferenceTable<TRecord extends ProductReferenceRecord>({
                 <TableCell className="py-3.5">
                   <CodePill value={getCode(record)} />
                 </TableCell>
+                {typeColumn && <TableCell className="py-3.5">{typeColumn.render(record)}</TableCell>}
                 {usageColumn && (
                   <TableCell className="py-3.5 text-right font-medium text-foreground tabular-nums">{numberFormatter.format(usageColumn.getValue(record) ?? 0)}</TableCell>
                 )}
@@ -113,6 +119,7 @@ export function ProductReferenceTable<TRecord extends ProductReferenceRecord>({
                 <p className="font-medium text-foreground">{record.name}</p>
                 <div className="flex flex-wrap items-center gap-2">
                   <CodePill value={getCode(record)} />
+                  {typeColumn?.render(record)}
                   {usageColumn && (
                     <span className="text-xs text-muted-foreground">
                       {numberFormatter.format(usageColumn.getValue(record) ?? 0)} {usageColumn.label.toLowerCase()}

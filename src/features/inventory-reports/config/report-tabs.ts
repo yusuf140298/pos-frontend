@@ -1,8 +1,8 @@
-import { ArrowLeftRight, Boxes, LayoutDashboard, PackageCheck, PackageMinus, PackagePlus, type LucideIcon } from "lucide-react"
+import { ArrowLeftRight, Boxes, LayoutDashboard, PackageCheck, PackageMinus, PackagePlus, Scale, type LucideIcon } from "lucide-react"
 
 import type { StockStatus } from "@/types/inventory-report"
 
-export type ReportTab = "summary" | "stock" | "stock-in" | "stock-out" | "adjustment" | "movements"
+export type ReportTab = "summary" | "stock" | "valuation" | "stock-in" | "stock-out" | "adjustment" | "movements"
 
 interface ReportTabDefinition {
   value: ReportTab
@@ -13,7 +13,8 @@ interface ReportTabDefinition {
 
 export const reportTabs: ReportTabDefinition[] = [
   { value: "summary", label: "Ringkasan", description: "Nilai persediaan, jumlah barang, dan barang yang perlu diisi ulang.", icon: LayoutDashboard },
-  { value: "stock", label: "Stok Barang", description: "Posisi stok dan nilai persediaan setiap barang saat ini.", icon: Boxes },
+  { value: "stock", label: "Stok Barang", description: "Posisi stok dan nilai persediaan setiap bahan baku saat ini.", icon: Boxes },
+  { value: "valuation", label: "Valuasi", description: "Nilai persediaan dengan harga modal rata-rata, dicocokkan dengan buku besar.", icon: Scale },
   { value: "stock-in", label: "Barang Masuk", description: "Rincian barang yang masuk per transaksi dalam suatu periode.", icon: PackagePlus },
   { value: "stock-out", label: "Barang Keluar", description: "Rincian barang yang keluar beserta tujuannya.", icon: PackageMinus },
   { value: "adjustment", label: "Penyesuaian", description: "Selisih antara stok sistem dan hasil hitung fisik.", icon: PackageCheck },

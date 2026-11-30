@@ -1,5 +1,5 @@
 import { api } from "@/services/api"
-import type { ApiPaginatedResponse, ApiSuccessResponse, PaginatedResult } from "@/types/api"
+import type { ApiPaginatedResponse, ApiSuccessResponse, PaginatedResult, PaginationMeta } from "@/types/api"
 import type {
   Account,
   AccountingPeriod,
@@ -12,6 +12,7 @@ import type {
   ExpensePayload,
   FinanceListParams,
   FinancePeriodQuery,
+  GeneralLedgerReport,
   JournalEntry,
   JournalPayload,
   ProfitAndLossReport,
@@ -108,5 +109,15 @@ export const financeRecordsService = {
     balanceSheet: (period: FinancePeriodQuery, signal?: AbortSignal) => get<BalanceSheetReport>("reports/balance-sheet", signal, period),
     cashFlow: (period: FinancePeriodQuery, signal?: AbortSignal) => get<CashFlowReport>("reports/cash-flow", signal, period),
     trialBalance: (period: FinancePeriodQuery, signal?: AbortSignal) => get<TrialBalanceReport>("reports/trial-balance", signal, period),
+    /** Lines of one account, paged; the running balance is computed over the whole period by the server. */
+    async generalLedger(period: FinancePeriodQuery, accountId: number, page: number, perPage: number, signal?: AbortSignal): Promise<{ report: GeneralLedgerReport; meta: PaginationMeta }> {
+      const response = await api.get<ApiSuccessResponse<GeneralLedgerReport> & { meta: PaginationMeta }>(`${FINANCIAL}/reports/general-ledger`, {
+        ...requestOptions,
+        signal,
+        params: query({ ...period, account_id: accountId, page, per_page: perPage }),
+      })
+
+      return { report: response.data.data, meta: response.data.meta }
+    },
   },
 }

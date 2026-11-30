@@ -60,7 +60,7 @@ export function ProductReferenceFormDialog<TRecord extends ProductReferenceRecor
   const schema = useMemo(() => createProductReferenceSchema(codeField), [codeField])
   const form = useForm<ProductReferenceFormValues>({
     resolver: zodResolver(schema),
-    defaultValues: toProductReferenceFormValues(record, codeField.getValue),
+    defaultValues: toProductReferenceFormValues(record, codeField.getValue, config.typeField),
     mode: "onTouched",
   })
   const { isSubmitting, isDirty } = form.formState
@@ -98,6 +98,11 @@ export function ProductReferenceFormDialog<TRecord extends ProductReferenceRecor
         const nameError = error.errors.name?.[0]
         const codeError = error.errors[codeField.errorKey]?.[0]
         const descriptionError = error.errors.description?.[0]
+        const typeError = config.typeField ? error.errors[config.typeField.key]?.[0] : undefined
+
+        if (typeError) {
+          form.setError("type", { type: "server", message: typeError })
+        }
 
         if (nameError) {
           form.setError("name", { type: "server", message: translateReferenceFieldError("Nama", nameError) }, { shouldFocus: true })
@@ -111,7 +116,7 @@ export function ProductReferenceFormDialog<TRecord extends ProductReferenceRecor
           form.setError("description", { type: "server", message: descriptionError })
         }
 
-        if (nameError || codeError || descriptionError) {
+        if (nameError || codeError || descriptionError || typeError) {
           return
         }
       }
@@ -207,6 +212,43 @@ export function ProductReferenceFormDialog<TRecord extends ProductReferenceRecor
               />
             </div>
             <p className="-mt-3 text-xs text-muted-foreground">{codeField.hint}</p>
+
+            {config.typeField && (
+              <FormField
+                control={form.control}
+                name="type"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{config.typeField?.label}</FormLabel>
+                    <div role="radiogroup" aria-label={config.typeField?.label} className="grid gap-2 sm:grid-cols-3">
+                      {config.typeField?.options.map((option) => {
+                        const isSelected = field.value === option.value
+
+                        return (
+                          <button
+                            key={option.value}
+                            type="button"
+                            role="radio"
+                            aria-checked={isSelected}
+                            disabled={isSubmitting}
+                            onClick={() => field.onChange(option.value)}
+                            className={cn(
+                              "rounded-xl border px-3 py-2.5 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
+                              isSelected ? "border-brand bg-brand-light/50 ring-1 ring-brand" : "border-border hover:bg-stone-50",
+                            )}
+                          >
+                            <span className="block text-sm font-semibold text-foreground">{option.label}</span>
+                            <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">{option.description}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                    <FormDescription>{config.typeField?.hint}</FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
 
             <FormField
               control={form.control}

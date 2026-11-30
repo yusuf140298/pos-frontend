@@ -1,4 +1,5 @@
 import {
+  Sofa,
   ArrowUpRight,
   Armchair,
   BellRing,
@@ -39,7 +40,7 @@ import {
 } from "lucide-react"
 
 /** The ingredient alerts page shows any section the user may see ("a|b" = any of them). */
-export const ALERT_PERMISSIONS = "inventory_reports.view|financial_ingredient_cost.view|financial_menu_cost.view"
+export const ALERT_PERMISSIONS = "inventory_reports.view|financial_ingredient_cost.view|financial_menu_cost.view|products.view"
 
 /** A page in the menu. */
 export interface NavigationLink {
@@ -140,10 +141,10 @@ export const navigationGroups: NavigationGroup[] = [
     ],
   },
   {
-    label: "Master Barang",
+    label: "Master Inventory",
     items: [
-      { title: "Data Barang", href: "/products", icon: Package, permission: "products.view" },
-      { title: "Kategori Barang", href: "/categories", icon: Tags, permission: "categories.view" },
+      { title: "Data Inventory", href: "/products", icon: Package, permission: "products.view" },
+      { title: "Kategori Inventory", href: "/categories", icon: Tags, permission: "categories.view" },
       { title: "Satuan Barang", href: "/units", icon: Ruler, permission: "units.view" },
     ],
   },
@@ -155,6 +156,7 @@ export const navigationGroups: NavigationGroup[] = [
       { title: "Penyesuaian Stok", href: "/stock-adjustments", icon: PackageCheck, permission: "stock_adjustments.view" },
       { title: "Kartu Stok", href: "/stock-card", icon: ScrollText, permission: "stock_card.view" },
       { title: "Laporan Inventori", href: "/inventory-reports", icon: ChartColumn, permission: "inventory_reports.view" },
+      { title: "Aset Inventaris", href: "/inventory-assets", icon: Sofa, permission: "inventory_assets.view" },
       { title: "Konsumsi Bahan", href: "/ingredient-consumption", icon: Soup, permission: "inventory_consumption.view" },
       { title: "Analisis Harga Bahan", href: "/ingredient-costs", icon: ArrowUpRight, permission: "financial_ingredient_cost.view" },
       { title: "Peringatan Bahan", href: "/inventory-alerts", icon: BellRing, permission: ALERT_PERMISSIONS },

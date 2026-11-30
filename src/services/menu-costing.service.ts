@@ -1,6 +1,7 @@
 import { api } from "@/services/api"
 import type { ApiPaginatedResponse, ApiSuccessResponse, PaginatedResult, PaginationMeta } from "@/types/api"
 import type {
+  IncreasingCostReport,
   IngredientConsumptionRow,
   IngredientCostRow,
   IngredientReportParams,
@@ -80,6 +81,11 @@ export const menuCostingService = {
   /** Menus with complete costs whose gross margin is below `minimumMargin` % (server default when null). */
   async lowMargin(period: ReportPeriodQuery, minimumMargin: number | null, signal?: AbortSignal): Promise<MenuRanking> {
     return (await api.get<ApiSuccessResponse<MenuRanking>>("/v1/financial/reports/low-margin-menus", { ...requestOptions, signal, params: query({ ...period, minimum_margin: minimumMargin }) })).data.data
+  },
+
+  /** Menus whose average HPP per portion rose against the previous period (financial_menu_cost.view). */
+  async increasingCost(period: ReportPeriodQuery, minimumIncrease: number | null, limit: number, signal?: AbortSignal): Promise<IncreasingCostReport> {
+    return (await api.get<ApiSuccessResponse<IncreasingCostReport>>("/v1/financial/reports/increasing-cost-menus", { ...requestOptions, signal, params: query({ ...period, minimum_increase: minimumIncrease, limit }) })).data.data
   },
 
   async ingredientConsumption(params: IngredientReportParams, signal?: AbortSignal): Promise<PeriodPage<IngredientConsumptionRow>> {

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, type ReactNode } from "react"
 import { ArrowRight, PackageOpen, Trash2, TriangleAlert } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -16,6 +16,10 @@ export interface InventoryLine {
   qtyInput: string
   /** Message for this line (client check or server validation). */
   error: string | null
+  /** Stock-ins: unit of the quantity and cost (null = the base unit). */
+  unitId?: number | null
+  /** Stock-ins: unit cost as typed (Rupiah format), in the line's unit. */
+  unitCostInput?: string
 }
 
 interface InventoryLinesProps {
@@ -27,6 +31,12 @@ interface InventoryLinesProps {
   /** Line whose quantity field gets focus (after adding or re-selecting a product). */
   focusRequest: { productId: number; nonce: number } | null
   disabled?: boolean
+  /** Unit shown next to the quantity (defaults to the base unit). */
+  unitLabel?: (line: InventoryLine) => string | undefined
+  /** Whether the quantity is in the base unit, so the stock preview can be computed. */
+  isBaseUnit?: (line: InventoryLine) => boolean
+  /** Extra fields under the quantity (stock-ins: unit and cost). */
+  renderExtra?: (line: InventoryLine) => ReactNode
 }
 
 /**
@@ -34,7 +44,7 @@ interface InventoryLinesProps {
  * saving (current stock + or − quantity) so mistakes like an extra zero stand out, and a
  * stock-out warns when the quantity is more than the stock.
  */
-export function InventoryLines({ movement, lines, onQtyChange, onRemove, focusRequest, disabled = false }: InventoryLinesProps) {
+export function InventoryLines({ movement, lines, onQtyChange, onRemove, focusRequest, disabled = false, unitLabel, isBaseUnit, renderExtra }: InventoryLinesProps) {
   const isOut = movement === "out"
   const inputRefs = useRef(new Map<number, HTMLInputElement>())
 
@@ -68,7 +78,10 @@ export function InventoryLines({ movement, lines, onQtyChange, onRemove, focusRe
       {lines.map((line, index) => {
         const { product } = line
         const parsed = parseQuantityInput(line.qtyInput)
-        const projected = "amount" in parsed ? (isOut ? product.stock - parsed.amount : product.stock + parsed.amount) : null
+        const inBaseUnit = isBaseUnit ? isBaseUnit(line) : true
+        // In another unit (e.g. dus) the server converts the quantity; the preview would be wrong.
+        const projected = "amount" in parsed && inBaseUnit ? (isOut ? product.stock - parsed.amount : product.stock + parsed.amount) : null
+        const quantityUnit = unitLabel ? unitLabel(line) : product.unit?.abbreviation
         const exceedsStock = isOut && projected !== null && projected < 0
         const inputId = `inventory-qty-${product.id}`
         const errorId = `${inputId}-error`
@@ -121,9 +134,9 @@ export function InventoryLines({ movement, lines, onQtyChange, onRemove, focusRe
                       aria-describedby={line.error ? errorId : undefined}
                       className={cn("h-9 w-32 rounded-lg pr-12 text-right font-semibold tabular-nums", (line.error || exceedsStock) && "border-destructive")}
                     />
-                    {product.unit && (
+                    {quantityUnit && (
                       <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-muted-foreground">
-                        {product.unit.abbreviation}
+                        {quantityUnit}
                       </span>
                     )}
                   </div>
@@ -138,11 +151,13 @@ export function InventoryLines({ movement, lines, onQtyChange, onRemove, focusRe
                       projected === null ? "text-muted-foreground" : exceedsStock ? "text-destructive" : isOut ? "text-red-600" : "text-emerald-700",
                     )}
                   >
-                    {projected !== null ? formatQuantity(projected) : "—"}
+                    {projected !== null ? formatQuantity(projected) : inBaseUnit ? "—" : "dikonversi server"}
                   </span>
                   <span className="sr-only">setelah disimpan</span>
                 </p>
               </div>
+
+              {renderExtra?.(line)}
 
               {exceedsStock && !line.error && (
                 <p className="flex items-center gap-1.5 text-xs font-medium text-destructive animate-in fade-in-0 duration-150">

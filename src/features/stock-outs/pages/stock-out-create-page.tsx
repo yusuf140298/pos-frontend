@@ -317,6 +317,7 @@ export default function StockOutCreatePage() {
                       <span className="min-w-0">
                         <span className="block text-sm font-medium text-foreground">{definition.label}</span>
                         <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">{definition.description}</span>
+                        <span className="mt-1 block text-[11px] leading-snug text-stone-400">Jurnal: {definition.account}</span>
                       </span>
                     </label>
                   )

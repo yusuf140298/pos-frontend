@@ -202,10 +202,18 @@ export function StockReportPanel() {
         </div>
       </div>
 
-      <section aria-label="Total laporan stok" className="grid gap-3 sm:grid-cols-3">
+      <section aria-label="Total laporan stok" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <TotalTile icon={Hash} label="Jumlah barang" value={(data?.meta.total ?? 0).toLocaleString("id-ID")} hint={hasFilters ? "Sesuai filter" : "Semua barang"} isLoading={!data} />
         <TotalTile icon={Boxes} label="Total stok" value={formatQuantity(data?.totals.stock ?? 0)} hint={filters.unit_id ? "Satuan terpilih" : "Gabungan semua satuan"} isLoading={!data} />
-        <TotalTile icon={Wallet} label="Nilai persediaan" value={formatRupiah(data?.totals.inventory_value ?? 0)} hint="Stok × harga beli saat ini" tone="brand" isLoading={!data} />
+        <TotalTile
+          icon={Wallet}
+          label="Nilai persediaan (modal)"
+          value={formatRupiah(data?.totals.valuation_value ?? 0)}
+          hint="Stok × harga modal rata-rata"
+          tone="brand"
+          isLoading={!data}
+        />
+        <TotalTile icon={Wallet} label="Nilai harga acuan" value={formatRupiah(data?.totals.inventory_value ?? 0)} hint="Stok × harga di master barang" isLoading={!data} />
       </section>
 
       <ReportResults
@@ -217,7 +225,7 @@ export function StockReportPanel() {
         isEmpty={data?.items.length === 0}
         hasFilters={hasFilters}
         emptyTitle="Belum ada barang"
-        emptyDescription="Tambahkan barang di Master Barang untuk melihat laporan stok."
+        emptyDescription="Tambahkan barang di Master Inventory untuk melihat laporan stok."
         itemLabel="barang"
         onRetry={reload}
         onResetFilters={resetFilters}
@@ -232,14 +240,15 @@ export function StockReportPanel() {
 function StockReportTable({ items, canViewStockCard }: { items: StockReportItem[]; canViewStockCard: boolean }) {
   return (
     <div className="overflow-x-auto [scrollbar-width:thin]">
-      <table className="w-full min-w-[960px] caption-bottom text-sm">
+      <table className="w-full min-w-[1180px] caption-bottom text-sm">
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             <TableHead className={cn(reportHeadClassName, "pl-5")}>Barang</TableHead>
             <TableHead className={cn(reportHeadClassName, "w-[160px]")}>Kategori</TableHead>
             <TableHead className={cn(reportHeadClassName, "w-[130px] text-right")}>Stok</TableHead>
-            <TableHead className={cn(reportHeadClassName, "w-[140px] text-right")}>Harga beli</TableHead>
-            <TableHead className={cn(reportHeadClassName, "w-[160px] text-right")}>Nilai persediaan</TableHead>
+            <TableHead className={cn(reportHeadClassName, "w-[140px] text-right")}>Harga modal</TableHead>
+            <TableHead className={cn(reportHeadClassName, "w-[160px] text-right")}>Nilai modal</TableHead>
+            <TableHead className={cn(reportHeadClassName, "w-[150px] text-right")}>Harga acuan</TableHead>
             <TableHead className={cn(reportHeadClassName, "w-[110px]")}>Kondisi</TableHead>
             <TableHead className={cn(reportHeadClassName, "w-[100px]")}>Status</TableHead>
             {canViewStockCard && (
@@ -269,9 +278,18 @@ function StockReportTable({ items, canViewStockCard }: { items: StockReportItem[
                 <TableCell className="py-3 text-right whitespace-nowrap">
                   <span className={cn("font-semibold tabular-nums", item.stock_status === "OUT_OF_STOCK" ? "text-red-600" : "text-foreground")}>{formatQuantity(item.stock)}</span>{" "}
                   <span className="text-xs text-muted-foreground">{item.unit?.abbreviation}</span>
+                  {item.minimum_stock !== null && item.minimum_stock !== undefined && (
+                    <span className="block text-[11px] text-muted-foreground">min. {formatQuantity(item.minimum_stock)}</span>
+                  )}
                 </TableCell>
-                <TableCell className="py-3 text-right whitespace-nowrap text-muted-foreground tabular-nums">{formatRupiah(item.price)}</TableCell>
-                <TableCell className="py-3 text-right font-semibold whitespace-nowrap text-foreground tabular-nums">{formatRupiah(item.inventory_value)}</TableCell>
+                <TableCell className="py-3 text-right whitespace-nowrap tabular-nums">
+                  {item.average_cost !== null && item.average_cost !== undefined ? formatRupiah(item.average_cost) : <span className="text-xs text-amber-700">Belum ada</span>}
+                </TableCell>
+                <TableCell className="py-3 text-right font-semibold whitespace-nowrap text-foreground tabular-nums">{formatRupiah(item.valuation_value ?? 0)}</TableCell>
+                <TableCell className="py-3 text-right whitespace-nowrap text-muted-foreground tabular-nums">
+                  {formatRupiah(item.price)}
+                  <span className="block text-[11px]">nilai {formatRupiah(item.inventory_value)}</span>
+                </TableCell>
                 <TableCell className="py-3">
                   <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset", stockStatus.badgeClassName)}>
                     <span className={cn("size-1.5 rounded-full", stockStatus.dotClassName)} aria-hidden="true" />
